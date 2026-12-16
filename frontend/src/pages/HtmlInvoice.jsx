@@ -91,7 +91,8 @@ const HtmlInvoice = () => {
   };
 
   const formatCurrency = (amount) => {
-    return `₹${parseFloat(amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    const num = Number(amount || 0);
+    return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(Number.isFinite(num) ? num : 0)} MMK`;
   };
 
   const getStatusColor = (status) => {

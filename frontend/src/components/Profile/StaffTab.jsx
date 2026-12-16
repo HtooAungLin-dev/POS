@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   Box,
   Typography,
@@ -9,13 +9,10 @@ import {
   Card,
   CardContent,
   Alert,
-  Snackbar,
   FormControl,
   InputLabel,
   Select,
   MenuItem,
-  IconButton,
-  Chip,
   InputAdornment,
   useTheme,
   Stack,
@@ -33,7 +30,8 @@ import {
   AttachMoney,
   PowerSettingsNew,
 } from "@mui/icons-material";
-// Staff Tab Component
+import { formatCurrency, formatDate } from "../../utils/utilitys";
+
 function StaffTab({
   userProfile,
   staffMembers,
@@ -63,7 +61,7 @@ function StaffTab({
       commission_rate: 0,
     };
     setStaffForm(form);
-    setOriginalForm(form); // snapshot for comparison
+    setOriginalForm(form);
   };
 
   const handleAdd = () => {
@@ -83,7 +81,7 @@ function StaffTab({
       ...staffForm,
       vendor: staffForm.vendor || userProfile?.vendor || "",
       username: editingStaff
-        ? staffForm.username // don’t override when editing
+        ? staffForm.username
         : `${staffForm.first_name}_${staffForm.last_name}`,
     };
 
@@ -98,7 +96,6 @@ function StaffTab({
       initializeForm();
     } catch (err) {
       console.error("Failed to save staff:", err);
-      // show user-friendly error
     }
   };
 
@@ -120,7 +117,7 @@ function StaffTab({
 
   if (!canManageStaff) {
     return (
-      <Alert severity="warning" sx={{ borderRadius: 3 }}>
+      <Alert severity="warning">
         You don't have permission to manage staff members.
       </Alert>
     );
@@ -135,11 +132,10 @@ function StaffTab({
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
-              mb: 2,
             }}
           >
             <Box>
-              <Typography variant="h5" fontWeight="bold" gutterBottom>
+              <Typography variant="h5" fontWeight={700} gutterBottom>
                 Staff Management
               </Typography>
               <Typography variant="body2" color="text.secondary">
@@ -150,7 +146,6 @@ function StaffTab({
               variant="contained"
               startIcon={<Add />}
               onClick={handleAdd}
-              sx={{ borderRadius: 3 }}
               disabled={addingStaff}
             >
               Add Staff Member
@@ -160,8 +155,8 @@ function StaffTab({
       </Card>
 
       <Collapse in={addingStaff || editingStaff !== null}>
-        <Card sx={{ mb: 3, border: `2px solid ${theme.palette.primary.main}` }}>
-          <CardContent sx={{ p: 4 }}>
+        <Card sx={{ mb: 3, border: `1px solid ${theme.palette.primary.main}` }}>
+          <CardContent sx={{ p: 3.5 }}>
             <Box
               sx={{
                 display: "flex",
@@ -170,7 +165,7 @@ function StaffTab({
                 mb: 3,
               }}
             >
-              <Typography variant="h6" fontWeight="bold">
+              <Typography variant="h6" fontWeight={700}>
                 {editingStaff ? "Edit Staff Member" : "Add New Staff Member"}
               </Typography>
               <Stack direction="row" spacing={1}>
@@ -178,7 +173,6 @@ function StaffTab({
                   variant="outlined"
                   startIcon={<Cancel />}
                   onClick={handleCancel}
-                  sx={{ borderRadius: 3 }}
                 >
                   Cancel
                 </Button>
@@ -187,14 +181,13 @@ function StaffTab({
                   startIcon={<Save />}
                   disabled={loading || !isModified}
                   onClick={handleSave}
-                  sx={{ borderRadius: 3 }}
                 >
                   {editingStaff ? "Update" : "Add"} Staff
                 </Button>
               </Stack>
             </Box>
 
-            <Grid container spacing={3}>
+            <Grid container spacing={2.5}>
               <Grid size={{ xs: 12, md: 6 }}>
                 <TextField
                   fullWidth
@@ -244,14 +237,15 @@ function StaffTab({
                 <FormControl fullWidth required>
                   <InputLabel>Role</InputLabel>
                   <Select
+                    label="Role"
                     value={staffForm.role || "staff"}
                     onChange={(e) =>
                       setStaffForm({ ...staffForm, role: e.target.value })
                     }
                   >
-                    <MenuItem value="staff">👤 Staff</MenuItem>
-                    <MenuItem value="manager">👨‍💼 Manager</MenuItem>
-                    <MenuItem value="admin">👑 Admin</MenuItem>
+                    <MenuItem value="staff">Staff / Cashier</MenuItem>
+                    <MenuItem value="manager">Manager</MenuItem>
+                    <MenuItem value="admin">Admin</MenuItem>
                   </Select>
                 </FormControl>
               </Grid>
@@ -270,15 +264,15 @@ function StaffTab({
               <Grid size={{ xs: 12, md: 6 }}>
                 <TextField
                   fullWidth
-                  label="Salary"
+                  label="Monthly Salary"
                   type="number"
                   value={staffForm.salary || ""}
                   onChange={(e) =>
                     setStaffForm({ ...staffForm, salary: e.target.value })
                   }
                   InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">₹</InputAdornment>
+                    endAdornment: (
+                      <InputAdornment position="end">MMK</InputAdornment>
                     ),
                   }}
                 />
@@ -307,17 +301,12 @@ function StaffTab({
         </Card>
       </Collapse>
 
-      <Grid container spacing={3}>
+      <Grid container spacing={2.5}>
         {staffMembers.map((staff) => (
           <Grid size={{ xs: 12, md: 6, lg: 4 }} key={staff.id}>
             <Card
               sx={{
                 height: "100%",
-                transition: "all 0.3s ease",
-                "&:hover": {
-                  transform: "translateY(-4px)",
-                  boxShadow: theme.shadows[8],
-                },
                 opacity: staff.is_active_employee ? 1 : 0.6,
               }}
             >
@@ -332,13 +321,13 @@ function StaffTab({
                 >
                   <Avatar
                     sx={{
-                      width: 56,
-                      height: 56,
+                      width: 52,
+                      height: 52,
                       backgroundColor: theme.palette.primary.main,
                     }}
                     src={staff.avatar}
                   >
-                    <Typography variant="h6" fontWeight="bold">
+                    <Typography variant="h6" fontWeight={700}>
                       {staff.first_name?.[0]}
                       {staff.last_name?.[0]}
                     </Typography>
@@ -367,9 +356,7 @@ function StaffTab({
                       <IconButton
                         size="small"
                         onClick={() => onActivateStaff(staff.id)}
-                        sx={{
-                          color: "success.main",
-                        }}
+                        sx={{ color: "success.main" }}
                       >
                         <PowerSettingsNew fontSize="small" />
                       </IconButton>
@@ -377,11 +364,11 @@ function StaffTab({
                   </Box>
                 </Box>
 
-                <Typography variant="h6" fontWeight="bold" gutterBottom>
+                <Typography variant="h6" fontWeight={700} gutterBottom>
                   {staff.full_name}
                 </Typography>
 
-                <Stack spacing={1} sx={{ mb: 2 }}>
+                <Stack spacing={0.85} sx={{ mb: 2 }}>
                   <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                     <Email fontSize="small" color="action" />
                     <Typography variant="body2" color="text.secondary">
@@ -397,14 +384,18 @@ function StaffTab({
                   <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                     <Work fontSize="small" color="action" />
                     <Typography variant="body2" color="text.secondary">
-                      Since {new Date(staff.hire_date).toLocaleDateString()}
+                      Since {formatDate(staff.hire_date)}
                     </Typography>
                   </Box>
                   {staff.salary && (
                     <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                       <AttachMoney fontSize="small" color="action" />
-                      <Typography variant="body2" color="text.secondary">
-                        ₹{staff.salary.toLocaleString()}/month
+                      <Typography
+                        variant="body2"
+                        color="text.secondary"
+                        sx={{ fontVariantNumeric: "tabular-nums" }}
+                      >
+                        {formatCurrency(staff.salary)}/month
                       </Typography>
                     </Box>
                   )}
@@ -421,7 +412,7 @@ function StaffTab({
                     label={staff.role.toUpperCase()}
                     color={getRoleColor(staff.role)}
                     size="small"
-                    sx={{ fontWeight: "bold" }}
+                    sx={{ fontWeight: 700 }}
                   />
                   <Chip
                     label={staff.is_active_employee ? "Active" : "Inactive"}

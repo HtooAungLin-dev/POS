@@ -122,19 +122,30 @@ class StaffViewSet(viewsets.ModelViewSet):
             )
         
         data = request.data.copy()
+        data['salary'] = data.get('salary') or None
+        data['commission_rate'] = data.get('commission_rate') or 0
+        data['hire_date'] = data.get('hire_date') or None
+
+        staff_serializer = self.get_serializer(data=data)
+        if not staff_serializer.is_valid():
+            return Response(staff_serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        validated = staff_serializer.validated_data
         
         # Create user with default password
         try:
             staff_user = User.objects.create_user(
-                username=data['username'],
-                email=data['email'],
+                username=validated['username'],
+                email=validated['email'],
                 password='temppassword123',  # They should change this on first login
-                first_name=data.get('first_name', ''),
-                last_name=data.get('last_name', ''),
-                phone=data.get('phone', ''),
-                role=data.get('role', 'staff'),
-                vendor=request.user.vendor,
-                address=data.get('address', '')
+                first_name=validated.get('first_name', ''),
+                last_name=validated.get('last_name', ''),
+                phone=validated.get('phone', ''),
+                role=validated.get('role', 'staff'),
+                vendor=getattr(request.user, 'vendor', None),
+                address=validated.get('address', ''),
+                hire_date=validated.get('hire_date'),
+                salary=validated.get('salary'),
+                commission_rate=validated.get('commission_rate', 0),
             )
             
             serializer = self.get_serializer(staff_user)
@@ -148,7 +159,7 @@ class StaffViewSet(viewsets.ModelViewSet):
     
     def retrieve(self, request, pk=None):
         """Get specific staff member details"""
-        if request.user.role not in ['admin', 'manager']:
+        if request.user.role not in ['owner', 'admin', 'manager']:
             return Response(
                 {'error': 'Permission denied'}, 
                 status=status.HTTP_403_FORBIDDEN
@@ -166,7 +177,7 @@ class StaffViewSet(viewsets.ModelViewSet):
     
     def partial_update(self, request, pk=None):
         """Update staff member details"""
-        if request.user.role not in ['admin', 'manager']:
+        if request.user.role not in ['owner', 'admin', 'manager']:
             return Response(
                 {'error': 'Permission denied'}, 
                 status=status.HTTP_403_FORBIDDEN
@@ -187,7 +198,7 @@ class StaffViewSet(viewsets.ModelViewSet):
     
     def destroy(self, request, pk=None):
         """Deactivate staff member"""
-        if request.user.role not in ['admin', 'manager']:
+        if request.user.role not in ['owner', 'admin', 'manager']:
             return Response(
                 {'error': 'Permission denied'}, 
                 status=status.HTTP_403_FORBIDDEN
@@ -208,7 +219,7 @@ class StaffViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def reactivate(self, request, pk=None):
         """Reactivate a staff member"""
-        if request.user.role not in ['admin', 'manager']:
+        if request.user.role not in ['owner', 'admin', 'manager']:
             return Response(
                 {'error': 'Permission denied'}, 
                 status=status.HTTP_403_FORBIDDEN

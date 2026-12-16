@@ -1,13 +1,11 @@
 import React, { useState } from "react";
 import {
   Box,
-  Container,
   Paper,
   Tabs,
   Tab,
   Typography,
   useTheme,
-  alpha,
 } from "@mui/material";
 import { Person, Business, People, Lock } from "@mui/icons-material";
 import TabPanel from "../components/Profile/TabPanel";
@@ -15,13 +13,14 @@ import ProfileTab from "../components/Profile/ProfileTab";
 import BusinessTab from "../components/Profile/BusinessTab";
 import StaffTab from "../components/Profile/StaffTab";
 import SecurityTab from "../components/Profile/SecurityTab";
+import DeleteConfirmDialog from "../components/Customers/DeleteConfirmDialog";
 import { useVendors, useAuthUser, useGetAllStaff } from "../hooks/useSWR";
 import { accounts, vendors } from "../services/api";
 import CustomSnackbar from "../components/CustomSnackbar";
 
-// Main Profile Component
 function Profile() {
   const [currentTab, setCurrentTab] = useState(0);
+  const [staffToDelete, setStaffToDelete] = useState(null);
   const {
     data: userProfile,
     isLoading: userLoading,
@@ -29,13 +28,11 @@ function Profile() {
   } = useAuthUser();
   const {
     data: vendorDetails,
-    error: vendorError,
     isLoading: vendorLoading,
     mutate: vendorRefresh,
   } = useVendors();
   const {
     data: staffMembers,
-    error: staffError,
     isLoading: staffLoading,
     mutate: staffRefresh,
   } = useGetAllStaff();
@@ -46,7 +43,6 @@ function Profile() {
   });
 
   const loading = userLoading || vendorLoading || staffLoading;
-
   const theme = useTheme();
 
   const showSnackbar = (message, severity = "success") => {
@@ -62,7 +58,7 @@ function Profile() {
       await accounts.updateMe(profileData);
       showSnackbar("Profile updated successfully");
       userRefresh();
-    } catch (error) {
+    } catch {
       showSnackbar("Error updating profile", "error");
     }
   };
@@ -71,12 +67,14 @@ function Profile() {
     try {
       const formVendordata = new FormData();
       for (const key in vendorData) {
-        formVendordata.append(key, vendorData[key]);
+        if (vendorData[key] !== undefined && vendorData[key] !== null) {
+          formVendordata.append(key, vendorData[key]);
+        }
       }
       await vendors.update(vendorData?.id, formVendordata);
       showSnackbar("Business details updated successfully");
       vendorRefresh();
-    } catch (error) {
+    } catch {
       showSnackbar("Error updating business details", "error");
     }
   };
@@ -85,7 +83,7 @@ function Profile() {
     try {
       await accounts.changePassword(passwordData);
       showSnackbar("Password changed successfully");
-    } catch (error) {
+    } catch {
       showSnackbar("Error changing password", "error");
     }
   };
@@ -95,9 +93,8 @@ function Profile() {
       await accounts.createStaff(staffData);
       staffRefresh();
       showSnackbar("Staff member created successfully");
-    } catch (err) {
+    } catch {
       showSnackbar("Error creating staff member", "error");
-      console.error("Error:", err);
     }
   };
 
@@ -106,8 +103,7 @@ function Profile() {
       await accounts.updateStaff(staffId, staffData);
       staffRefresh();
       showSnackbar("Staff member updated successfully");
-    } catch (err) {
-      console.error("Error:", err);
+    } catch {
       showSnackbar("Error updating staff member", "error");
     }
   };
@@ -117,24 +113,25 @@ function Profile() {
       await accounts.reactivateStaff(staffId);
       staffRefresh();
       showSnackbar("Staff member activated successfully");
-    } catch (err) {
-      console.error("Error:", err);
+    } catch {
       showSnackbar("Error activating staff member", "error");
     }
   };
 
-  const handleDeleteStaff = async (staffId) => {
-    if (
-      window.confirm("Are you sure you want to deactivate this staff member?")
-    ) {
-      try {
-        await accounts.deleteStaff(staffId);
-        staffRefresh();
-        showSnackbar("Staff member deleted successfully");
-      } catch (err) {
-        console.error("Error:", err);
-        showSnackbar("Error deleting staff member", "error");
-      }
+  const handleDeleteStaff = (staffId) => {
+    setStaffToDelete(staffId);
+  };
+
+  const handleConfirmDeleteStaff = async () => {
+    if (!staffToDelete) return;
+    try {
+      await accounts.deleteStaff(staffToDelete);
+      staffRefresh();
+      showSnackbar("Staff member deactivated successfully");
+    } catch {
+      showSnackbar("Error deactivating staff member", "error");
+    } finally {
+      setStaffToDelete(null);
     }
   };
 
@@ -162,31 +159,22 @@ function Profile() {
   }
 
   return (
-    <Container maxWidth="xl" sx={{ py: 4 }}>
-      <Box sx={{ mb: 4 }}>
-        <Typography
-          variant="h3"
-          fontWeight="bold"
-          sx={{
-            background: `linear-gradient(45deg, ${theme.palette.primary.main}, ${theme.palette.secondary.main})`,
-            backgroundClip: "text",
-            textFillColor: "transparent",
-            mb: 1,
-          }}
-        >
-          Settings
+    <Box>
+      <Box sx={{ mb: 3 }}>
+        <Typography variant="h4" fontWeight={800} gutterBottom>
+          Store & Account Settings
         </Typography>
-        <Typography variant="h6" color="text.secondary">
-          Manage your account, business, and team settings
+        <Typography variant="body2" color="text.secondary">
+          Manage your profile, Myanmar retail business info, staff roles, and security
         </Typography>
       </Box>
 
       <Paper
         elevation={0}
         sx={{
-          borderRadius: 4,
+          borderRadius: 2.5,
           overflow: "hidden",
-          border: `1px solid ${alpha(theme.palette.primary.main, 0.1)}`,
+          border: `1px solid ${theme.palette.divider}`,
         }}
       >
         <Tabs
@@ -194,34 +182,34 @@ function Profile() {
           onChange={handleTabChange}
           variant="fullWidth"
           sx={{
-            borderBottom: `1px solid ${alpha(theme.palette.primary.main, 0.1)}`,
+            borderBottom: `1px solid ${theme.palette.divider}`,
             "& .MuiTab-root": {
-              minHeight: 72,
+              minHeight: 68,
               textTransform: "none",
-              fontSize: "1rem",
-              fontWeight: 500,
+              fontSize: "0.95rem",
+              fontWeight: 600,
             },
           }}
         >
           <Tab
-            icon={<Person sx={{ mb: 1 }} />}
+            icon={<Person sx={{ mb: 0.5 }} />}
             label="Profile"
             sx={{ flexDirection: "column" }}
           />
           <Tab
-            icon={<Business sx={{ mb: 1 }} />}
+            icon={<Business sx={{ mb: 0.5 }} />}
             label="Business"
             disabled={!canManageVendor}
             sx={{ flexDirection: "column" }}
           />
           <Tab
-            icon={<People sx={{ mb: 1 }} />}
+            icon={<People sx={{ mb: 0.5 }} />}
             label="Staff"
             disabled={!canManageStaff}
             sx={{ flexDirection: "column" }}
           />
           <Tab
-            icon={<Lock sx={{ mb: 1 }} />}
+            icon={<Lock sx={{ mb: 0.5 }} />}
             label="Security"
             sx={{ flexDirection: "column" }}
           />
@@ -267,13 +255,21 @@ function Profile() {
         </TabPanel>
       </Paper>
 
+      <DeleteConfirmDialog
+        open={Boolean(staffToDelete)}
+        onClose={() => setStaffToDelete(null)}
+        onConfirm={handleConfirmDeleteStaff}
+        title="Deactivate Staff Member"
+        message="Are you sure you want to deactivate this staff member?"
+      />
+
       <CustomSnackbar
         open={snackbar.open}
         severity={snackbar.severity}
         message={snackbar.message}
         onClose={() => setSnackbar({ ...snackbar, open: false })}
       />
-    </Container>
+    </Box>
   );
 }
 

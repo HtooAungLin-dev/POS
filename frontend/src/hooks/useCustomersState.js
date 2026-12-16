@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { useCustomers } from "./useSWR";
 import { customers } from "../services/api";
+import { exportCustomersToExcel } from "../utils/exportExcel";
 
 const useCustomersState = () => {
   // Pagination state
@@ -29,7 +30,12 @@ const useCustomersState = () => {
   );
 
   // Fetch customers with search params
-  const { data: customersData, mutate, error, isLoading } = useCustomers(searchParams);
+  const {
+    data: customersData,
+    mutate,
+    error,
+    isLoading,
+  } = useCustomers(searchParams);
 
   // Calculate pagination values
   const totalCount = customersData?.count || 0;
@@ -89,9 +95,22 @@ const useCustomersState = () => {
       await customers.delete(customerToDelete);
       mutate();
       handleCloseDeleteDialog();
-    } catch (error) {
-      console.error("Error deleting customer:", error);
-      // You could add error toast notification here
+    } catch (err) {
+      console.error("Error deleting customer:", err);
+    }
+  };
+
+  const handleExportCustomers = async () => {
+    try {
+      const res = await customers.getAll({
+        page: 1,
+        page_size: 500,
+        ...(searchTerm && { search: searchTerm }),
+        ...(filterType !== "all" && { customer_type: filterType }),
+      });
+      exportCustomersToExcel(res.data?.results || customersList);
+    } catch {
+      exportCustomersToExcel(customersList);
     }
   };
 
@@ -100,7 +119,7 @@ const useCustomersState = () => {
     customersList,
     isLoading,
     error,
-    
+
     // Pagination
     currentPage,
     totalPages,
@@ -118,18 +137,19 @@ const useCustomersState = () => {
     // Customer actions
     handleAddCustomer,
     handleEditCustomer,
-    
+    handleExportCustomers,
+
     // Dialog state
     dialogOpen,
     editingCustomer,
     handleCloseDialog,
-    
+
     // Delete dialog
     deleteDialogOpen,
     handleDeleteClick,
     handleCloseDeleteDialog,
     handleConfirmDelete,
-    
+
     // Mutate function for refresh
     mutate,
   };

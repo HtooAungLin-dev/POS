@@ -6,7 +6,7 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = ['id', 'username', 'email', 'first_name', 'last_name', 'phone', 'address', 'vendor',
                  'role', 'avatar', 'hire_date', 'salary', 'commission_rate', 'is_active_employee']
-        read_only_fields = ['id', 'role', 'hire_date']
+        read_only_fields = ['id', 'role']
         extra_kwargs = {
             'password': {'write_only': True}
         }

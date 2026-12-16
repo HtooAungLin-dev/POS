@@ -17,6 +17,8 @@ import {
   InputAdornment,
   CircularProgress,
   Divider,
+  alpha,
+  useTheme,
 } from "@mui/material";
 import {
   Person as PersonIcon,
@@ -32,6 +34,7 @@ import {
 import { customers } from "../../services/api";
 
 const CustomerDialog = ({ open, onClose, editingCustomer, mutate }) => {
+  const theme = useTheme();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
   const [formData, setFormData] = useState({
@@ -68,7 +71,7 @@ const CustomerDialog = ({ open, onClose, editingCustomer, mutate }) => {
     if (formData.email && !/\S+@\S+\.\S+/.test(formData.email))
       newErrors.email = "Enter a valid email";
     if (!formData.phone.trim()) newErrors.phone = "Phone is required";
-    else if (!/^\+?[\d\s\-\(\)]+$/.test(formData.phone))
+    else if (!/^\+?[\d\s\-()]+$/.test(formData.phone))
       newErrors.phone = "Invalid phone number";
 
     setErrors(newErrors);
@@ -85,11 +88,11 @@ const CustomerDialog = ({ open, onClose, editingCustomer, mutate }) => {
       } else {
         await customers.create(formData);
       }
-      mutate();
+      mutate?.();
       setIsSubmitting(false);
       onClose();
     } catch (err) {
-      console.error("Error:", err);
+      console.error("Error saving customer:", err);
       setIsSubmitting(false);
     }
   };
@@ -106,93 +109,83 @@ const CustomerDialog = ({ open, onClose, editingCustomer, mutate }) => {
           .map((n) => n[0])
           .join("")
           .toUpperCase()
+          .slice(0, 2)
       : "";
 
   if (!open) return null;
 
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      maxWidth="md"
-      fullWidth
-      PaperProps={{ sx: { borderRadius: 3, minHeight: 600 } }}
-    >
-      {/* Header */}
-      <DialogTitle sx={{ p: 0 }}>
-        <Paper
-          elevation={0}
-          sx={{
-            background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
-            color: "white",
-            p: 3,
-            borderRadius: "12px 12px 0 0",
-          }}
-        >
-          <Box
-            display="flex"
-            alignItems="center"
-            justifyContent="space-between"
+    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
+      <DialogTitle
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          borderBottom: `1px solid ${theme.palette.divider}`,
+          px: 3,
+          py: 2,
+        }}
+      >
+        <Box display="flex" alignItems="center" gap={1.75}>
+          <Avatar
+            sx={{
+              bgcolor: alpha(theme.palette.primary.main, 0.12),
+              color: "primary.main",
+              width: 44,
+              height: 44,
+            }}
           >
-            <Box display="flex" alignItems="center" gap={2}>
-              <Avatar
-                sx={{ bgcolor: "rgba(255,255,255,0.2)", width: 56, height: 56 }}
-              >
-                {editingCustomer ? <EditIcon /> : <PersonAddIcon />}
-              </Avatar>
-              <Box>
-                <Typography variant="h5" fontWeight="bold">
-                  {editingCustomer ? "Edit Customer" : "Add New Customer"}
-                </Typography>
-                <Typography variant="body2" sx={{ opacity: 0.9 }}>
-                  {editingCustomer
-                    ? "Update customer details"
-                    : "Create a new profile"}
-                </Typography>
-              </Box>
-            </Box>
-            <IconButton onClick={onClose} sx={{ color: "white" }}>
-              <CloseIcon />
-            </IconButton>
+            {editingCustomer ? <EditIcon /> : <PersonAddIcon />}
+          </Avatar>
+          <Box>
+            <Typography variant="h6" fontWeight={700}>
+              {editingCustomer ? "Edit Customer" : "Add New Customer"}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              {editingCustomer
+                ? "Update customer contact & profile details"
+                : "Create a customer record for POS billing"}
+            </Typography>
           </Box>
-        </Paper>
+        </Box>
+        <IconButton onClick={onClose} size="small">
+          <CloseIcon fontSize="small" />
+        </IconButton>
       </DialogTitle>
 
-      {/* Body */}
       <form onSubmit={handleSubmit}>
         <DialogContent sx={{ p: 3 }}>
-          {/* Preview Card */}
           <Paper
             elevation={0}
             sx={{
-              p: 3,
+              p: 2.25,
               mb: 3,
-              bgcolor: "grey.50",
+              bgcolor: alpha(theme.palette.primary.main, 0.04),
               borderRadius: 2,
-              border: "2px dashed",
-              borderColor: "primary.light",
+              border: `1px solid ${theme.palette.divider}`,
             }}
           >
-            <Box display="flex" alignItems="center" gap={3}>
+            <Box display="flex" alignItems="center" gap={2.5}>
               <Avatar
                 sx={{
                   bgcolor: "primary.main",
-                  width: 80,
-                  height: 80,
-                  fontSize: "2rem",
+                  width: 56,
+                  height: 56,
+                  fontSize: "1.25rem",
+                  fontWeight: 700,
                 }}
               >
                 {formData.name ? (
                   getInitials(formData.name)
                 ) : (
-                  <PersonIcon fontSize="large" />
+                  <PersonIcon />
                 )}
               </Avatar>
               <Box flex={1}>
-                <Typography variant="h6" fontWeight="bold">
+                <Typography variant="subtitle1" fontWeight={700}>
                   {formData.name || "Customer Name"}
                 </Typography>
-                <Box display="flex" gap={2} mt={1}>
+                <Box display="flex" gap={1} mt={0.5}>
                   <Chip
                     label={
                       customerTypes.find(
@@ -220,11 +213,10 @@ const CustomerDialog = ({ open, onClose, editingCustomer, mutate }) => {
             </Box>
           </Paper>
 
-          {/* Section: Basic Info */}
-          <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
+          <Typography variant="subtitle2" fontWeight={700} gutterBottom>
             Basic Information
           </Typography>
-          <Grid container spacing={3} mb={3}>
+          <Grid container spacing={2.5} mb={3}>
             <Grid size={{ xs: 12, md: 8 }}>
               <TextField
                 label="Full Name"
@@ -237,7 +229,7 @@ const CustomerDialog = ({ open, onClose, editingCustomer, mutate }) => {
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
-                      <PersonIcon color="action" />
+                      <PersonIcon color="action" fontSize="small" />
                     </InputAdornment>
                   ),
                 }}
@@ -250,35 +242,23 @@ const CustomerDialog = ({ open, onClose, editingCustomer, mutate }) => {
                 fullWidth
                 value={formData?.customer_type}
                 onChange={handleInputChange("customer_type")}
-                sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
               >
-                {" "}
                 {customerTypes.map((type) => (
                   <MenuItem key={type.value} value={type.value}>
-                    {" "}
-                    <Box display="flex" alignItems="center" gap={1}>
-                      {" "}
-                      <Chip
-                        label={type.label}
-                        color={type.color}
-                        size="small"
-                        variant="outlined"
-                      />{" "}
-                    </Box>{" "}
+                    {type.label}
                   </MenuItem>
-                ))}{" "}
+                ))}
               </TextField>
             </Grid>
           </Grid>
 
           <Divider sx={{ my: 2 }} />
 
-          {/* Section: Contact Info */}
-          <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
+          <Typography variant="subtitle2" fontWeight={700} gutterBottom>
             Contact & Address
           </Typography>
-          <Grid container spacing={3} mb={3}>
-            <Grid Grid size={{ xs: 12, md: 6 }}>
+          <Grid container spacing={2.5}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <TextField
                 label="Email"
                 type="email"
@@ -290,7 +270,7 @@ const CustomerDialog = ({ open, onClose, editingCustomer, mutate }) => {
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
-                      <EmailIcon color="action" />
+                      <EmailIcon color="action" fontSize="small" />
                     </InputAdornment>
                   ),
                 }}
@@ -308,7 +288,7 @@ const CustomerDialog = ({ open, onClose, editingCustomer, mutate }) => {
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
-                      <PhoneIcon color="action" />
+                      <PhoneIcon color="action" fontSize="small" />
                     </InputAdornment>
                   ),
                 }}
@@ -328,7 +308,7 @@ const CustomerDialog = ({ open, onClose, editingCustomer, mutate }) => {
                       position="start"
                       sx={{ alignSelf: "flex-start", mt: 1 }}
                     >
-                      <HomeIcon color="action" />
+                      <HomeIcon color="action" fontSize="small" />
                     </InputAdornment>
                   ),
                 }}
@@ -337,34 +317,30 @@ const CustomerDialog = ({ open, onClose, editingCustomer, mutate }) => {
           </Grid>
         </DialogContent>
 
-        {/* Footer */}
-        <DialogActions sx={{ p: 3 }}>
-          <Box display="flex" justifyContent="flex-end" gap={2} width="100%">
-            <Button
-              onClick={onClose}
-              disabled={isSubmitting}
-              variant="outlined"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              variant="contained"
-              disabled={isSubmitting}
-              startIcon={
-                isSubmitting ? <CircularProgress size={20} /> : <SaveIcon />
-              }
-              sx={{
-                background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
-              }}
-            >
-              {isSubmitting
-                ? "Saving..."
-                : editingCustomer
-                ? "Update Customer"
-                : "Create Customer"}
-            </Button>
-          </Box>
+        <DialogActions
+          sx={{
+            px: 3,
+            py: 2,
+            borderTop: `1px solid ${theme.palette.divider}`,
+          }}
+        >
+          <Button onClick={onClose} disabled={isSubmitting} variant="outlined" color="inherit">
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={isSubmitting}
+            startIcon={
+              isSubmitting ? <CircularProgress size={18} /> : <SaveIcon />
+            }
+          >
+            {isSubmitting
+              ? "Saving..."
+              : editingCustomer
+              ? "Update Customer"
+              : "Create Customer"}
+          </Button>
         </DialogActions>
       </form>
     </Dialog>

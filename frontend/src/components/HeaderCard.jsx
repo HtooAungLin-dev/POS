@@ -1,5 +1,5 @@
 import React from "react";
-import { Paper, Box, Avatar, Typography, useTheme } from "@mui/material";
+import { Paper, Box, Avatar, Typography, useTheme, alpha } from "@mui/material";
 
 const HeaderCard = ({ icon, title, subtitle, body1, actionButton }) => {
   const theme = useTheme();
@@ -8,11 +8,12 @@ const HeaderCard = ({ icon, title, subtitle, body1, actionButton }) => {
     <Paper
       elevation={0}
       sx={{
-        p: 3,
+        p: { xs: 2, sm: 3 },
         mb: 3,
-        bgcolor: theme.palette.background.paper, // adapts to theme
-        color: theme.palette.text.primary,
-        borderRadius: 2,
+        bgcolor: "background.paper",
+        color: "text.primary",
+        borderRadius: 3,
+        border: `1px solid ${theme.palette.divider}`,
       }}
     >
       <Box
@@ -24,26 +25,28 @@ const HeaderCard = ({ icon, title, subtitle, body1, actionButton }) => {
       >
         <Box display="flex" alignItems="center" gap={2}>
           <Avatar
+            variant="rounded"
             sx={{
-              bgcolor: theme.palette.primary.main, // theme primary color
-              color: theme.palette.primary.contrastText,
-              width: 56,
-              height: 56,
+              bgcolor: alpha(theme.palette.primary.main, 0.1),
+              color: theme.palette.primary.main,
+              width: 48,
+              height: 48,
+              borderRadius: 2,
             }}
           >
             {icon}
           </Avatar>
           <Box>
-            <Typography variant="h4" component="h1" fontWeight="bold">
+            <Typography variant="h4" component="h1" fontWeight={700}>
               {title}
             </Typography>
             {subtitle && (
-              <Typography variant="subtitle1" color="text.secondary">
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
                 {subtitle}
               </Typography>
             )}
             {body1 && (
-              <Typography variant="body1" color="text.secondary">
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
                 {body1}
               </Typography>
             )}

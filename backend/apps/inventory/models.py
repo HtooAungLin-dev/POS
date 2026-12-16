@@ -1,6 +1,7 @@
 # backend/apps/inventory/models.py
 import os
 import random
+import secrets
 from django.db import models, transaction
 from django.core.validators import MinValueValidator
 from apps.core.models import TimestampedModel
@@ -9,7 +10,16 @@ from django.utils.timezone import now
 from django.core.exceptions import ValidationError
 
 def generate_barcode():
-    return str(uuid.uuid4())[:12]
+    """
+    Generate a unique 13-digit internal barcode.
+    This is an internal Code 128 identifier, not a certified EAN-13.
+    """
+    while True:
+        barcode = ''.join(str(secrets.randbelow(10)) for _ in range(13))
+
+        if not Product.objects.filter(barcode=barcode).exists():
+            return barcode
+
 
 class Category(TimestampedModel):
     name = models.CharField(max_length=100, unique=True)

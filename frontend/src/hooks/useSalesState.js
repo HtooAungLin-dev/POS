@@ -1,12 +1,20 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useSales, useVendors } from "./useSWR";
 import { sales as SalesApi } from "../services/api";
 import generateInvoicePDF from "../utils/invoice";
+import { exportSalesToExcel } from "../utils/exportExcel";
 
-export const useSalesState = () => {
+export const useSalesState = (options = {}) => {
+  const { onDeleted } = options;
+  const navigate = useNavigate();
+
   // Local UI state
   const [searchTerm, setSearchTerm] = useState("");
-  const [viewMode, setViewMode] = useState("grid");
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState("all");
+  const [viewMode, setViewMode] = useState(
+    () => localStorage.getItem("salesViewMode") || "grid"
+  );
   const [selectedSale, setSelectedSale] = useState(null);
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [paymentOption, setPaymentOption] = useState("full");
@@ -14,6 +22,10 @@ export const useSalesState = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(9);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [saleToDelete, setSaleToDelete] = useState(null);
+  const [receiptOpen, setReceiptOpen] = useState(false);
+  const [receiptSale, setReceiptSale] = useState(null);
   const [snackbar, setSnackbar] = useState({
     open: false,
     severity: "success",
@@ -30,6 +42,9 @@ export const useSalesState = () => {
     page: currentPage,
     page_size: itemsPerPage,
     search: searchTerm,
+    ...(paymentStatusFilter !== "all" && {
+      payment_status: paymentStatusFilter,
+    }),
   });
   const { data: companyInfo } = useVendors();
 
@@ -57,8 +72,18 @@ export const useSalesState = () => {
     setCurrentPage(1);
   };
 
-  const handleViewModeChange = () => {
-    const newMode = viewMode === "grid" ? "table" : "grid";
+  const handlePaymentStatusChange = (status) => {
+    setPaymentStatusFilter(status);
+    setCurrentPage(1);
+  };
+
+  const handleViewModeChange = (mode) => {
+    const newMode =
+      mode === "grid" || mode === "table"
+        ? mode
+        : viewMode === "grid"
+        ? "table"
+        : "grid";
     setViewMode(newMode);
     localStorage.setItem("salesViewMode", newMode);
   };
@@ -85,19 +110,29 @@ export const useSalesState = () => {
     }
   };
 
-  const handleDeleteSale = async (id) => {
-    if (
-      window.confirm(
-        "Are you sure you want to delete this sale? This action cannot be undone."
-      )
-    ) {
-      try {
-        await SalesApi.delete(id);
-        mutate();
-        showSnackbar("Sale deleted successfully!");
-      } catch (error) {
-        alert(error.response?.data?.error || "Failed to delete sale", "error");
-      }
+  const requestDeleteSale = (id) => {
+    setSaleToDelete(id);
+    setDeleteDialogOpen(true);
+  };
+
+  const closeDeleteDialog = () => {
+    setDeleteDialogOpen(false);
+    setSaleToDelete(null);
+  };
+
+  const confirmDeleteSale = async () => {
+    if (!saleToDelete) return;
+    try {
+      await SalesApi.delete(saleToDelete);
+      mutate();
+      closeDeleteDialog();
+      showSnackbar("Sale deleted successfully!");
+      if (onDeleted) onDeleted();
+    } catch (error) {
+      showSnackbar(
+        error.response?.data?.error || "Failed to delete sale",
+        "error"
+      );
     }
   };
 
@@ -115,7 +150,7 @@ export const useSalesState = () => {
     } else {
       amount = parseFloat(customAmount);
       if (!amount || amount <= 0) {
-        showSnackbar("Please enter a valid payment amount");
+        showSnackbar("Please enter a valid payment amount", "warning");
         return;
       }
       if (amount > selectedSale.balance_due) {
@@ -145,17 +180,49 @@ export const useSalesState = () => {
     setCustomAmount("");
   };
 
-  const handleEdit = () => {
-    navigate(`/sales/${id}/edit`);
+  const handleEdit = (id) => {
+    if (id) {
+      navigate(`/sales/${id}/edit`);
+    }
   };
 
   const handleDownloadPDF = async (sale) => {
-    generateInvoicePDF(sale, companyInfo);
+    await generateInvoicePDF(sale, companyInfo);
+  };
+
+  const handleOpenReceipt = (sale) => {
+    setReceiptSale(sale);
+    setReceiptOpen(true);
+  };
+
+  const handleCloseReceipt = () => {
+    setReceiptOpen(false);
+    setReceiptSale(null);
+  };
+
+  const handleExportSales = async () => {
+    try {
+      const res = await SalesApi.getAll({
+        include_cancelled: true,
+        page: 1,
+        page_size: 500,
+        search: searchTerm,
+        ...(paymentStatusFilter !== "all" && {
+          payment_status: paymentStatusFilter,
+        }),
+      });
+      const list = res.data?.results || salesResults;
+      exportSalesToExcel(list);
+      showSnackbar(`Exported ${list.length} sale records to Excel.`);
+    } catch {
+      exportSalesToExcel(salesResults);
+    }
   };
 
   return {
     // state
     searchTerm,
+    paymentStatusFilter,
     viewMode,
     selectedSale,
     paymentModalOpen,
@@ -164,6 +231,10 @@ export const useSalesState = () => {
     currentPage,
     itemsPerPage,
     cancelOpen,
+    deleteDialogOpen,
+    saleToDelete,
+    receiptOpen,
+    receiptSale,
     snackbar,
     salesResults,
     salesSummary,
@@ -184,14 +255,21 @@ export const useSalesState = () => {
     handlePageChange,
     handleItemsPerPageChange,
     handleSearchChange,
+    handlePaymentStatusChange,
     handleViewModeChange,
     handleChoice,
     handleCancelSale,
-    handleDeleteSale,
+    handleDeleteSale: requestDeleteSale,
+    requestDeleteSale,
+    closeDeleteDialog,
+    confirmDeleteSale,
     handleAddPayment,
     handlePaymentSubmit,
     handleClosePaymentModal,
     handleEdit,
     handleDownloadPDF,
+    handleOpenReceipt,
+    handleCloseReceipt,
+    handleExportSales,
   };
 };

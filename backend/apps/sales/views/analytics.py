@@ -524,8 +524,10 @@ class SalesAnalyticsViewSet(viewsets.ViewSet):
         if start_date:
             sales_qs = sales_qs.filter(sale_date__gte=start_date, sale_date__lte=end_date)
 
+        customer_sales_qs = sales_qs.filter(customer__isnull=False)
+
         # Top customers by revenue
-        top_customers = sales_qs.values(
+        top_customers = customer_sales_qs.values(
             'customer__id',
             'customer__name',
             'customer__email',
@@ -558,7 +560,7 @@ class SalesAnalyticsViewSet(viewsets.ViewSet):
         ]
 
         # Customer segments
-        all_customers = sales_qs.values('customer__id').annotate(
+        all_customers = customer_sales_qs.values('customer__id').annotate(
             total_spent=Coalesce(Sum('total_amount'), Value(0), output_field=DecimalField())
         )
         

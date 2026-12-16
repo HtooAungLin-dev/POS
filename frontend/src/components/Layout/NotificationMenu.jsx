@@ -26,6 +26,7 @@ import {
 import EllipsisTooltipTypography from "../EllipsisTooltipTypography";
 import { useNotifications } from "../../hooks/useSWR";
 import { notifications as notificationsApi } from "../../services/api";
+import { formatCurrency } from "../../utils/utilitys";
 import { mutate } from "swr";
 
 const NotificationMenu = ({ anchorEl, onClose, mutateStats }) => {
@@ -351,9 +352,9 @@ const NotificationMenu = ({ anchorEl, onClose, mutateStats }) => {
                 {notification.sale && (
                   <Box sx={{ mt: 1, display: "flex", gap: 1 }}>
                     <Chip
-                      label={`₹${notification.sale.total_amount}`}
+                      label={formatCurrency(notification.sale.total_amount)}
                       size="small"
-                      sx={{ fontSize: "0.7rem", height: 20 }}
+                      sx={{ fontSize: "0.7rem", height: 20, fontVariantNumeric: "tabular-nums" }}
                     />
                     <Chip
                       label={notification.sale.payment_status}

@@ -115,6 +115,7 @@ const routes = [
   { path: '/products/:id/edit', element: ProductForm },
   { path: '/sales', element: Sales },
   { path: '/sales/new', element: CreateSale },
+  { path: '/sales/create', element: CreateSale },
   { path: '/sales/:id/edit', element: CreateSale },
   { path: '/customers', element: Customers },
   { path: '/profile', element: Profile },

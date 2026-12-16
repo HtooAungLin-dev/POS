@@ -21,7 +21,7 @@ const Settings = () => {
     phone: '+1234567890',
     address: '',
     taxNumber: '',
-    currency: 'INR',
+    currency: 'MMK',
     lowStockThreshold: 10,
     enableNotifications: true,
     enableAutoBackup: false,
@@ -62,7 +62,7 @@ const Settings = () => {
       <form onSubmit={handleSubmit}>
         <Grid container spacing={3}>
           {/* Company Information */}
-          <Grid item xs={12} md={6}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <Card>
               <CardContent>
                 <Typography variant="h6" gutterBottom>
@@ -118,7 +118,7 @@ const Settings = () => {
           </Grid>
 
           {/* System Settings */}
-          <Grid item xs={12} md={6}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <Card>
               <CardContent>
                 <Typography variant="h6" gutterBottom>

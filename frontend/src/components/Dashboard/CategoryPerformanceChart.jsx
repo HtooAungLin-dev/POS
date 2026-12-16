@@ -5,11 +5,8 @@ import {
   Typography,
   Skeleton,
   useTheme,
-  Fade,
 } from '@mui/material';
-import {
-  LocalOffer,
-} from '@mui/icons-material';
+import { LocalOffer } from '@mui/icons-material';
 import {
   BarChart,
   Bar,
@@ -20,65 +17,63 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts';
-import { formatCurrency } from '../../utils/utilitys';
+import { formatCompactMMK, formatCurrency } from '../../utils/utilitys';
 
-// ==================== CATEGORY PERFORMANCE CHART ====================
 const CategoryPerformanceChart = ({ data, loading }) => {
   const theme = useTheme();
 
   if (loading) {
-    return <Skeleton variant="rectangular" height={400} sx={{ borderRadius: 2 }} />;
+    return <Skeleton variant="rectangular" height={380} sx={{ borderRadius: 2 }} />;
   }
 
   const chartData = (data?.categories || []).slice(0, 8);
 
   return (
-    <Fade in timeout={500}>
-      <Paper elevation={0} sx={{ p: 3, border: `1px solid ${theme.palette.divider}`, borderRadius: 2 }}>
-        <Box display="flex" alignItems="center" gap={1} mb={3}>
-          <LocalOffer sx={{ color: theme.palette.secondary.main }} />
-          <Box>
-            <Typography variant="h6" fontWeight="bold">
-              Category Performance
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              Revenue and profit by category
-            </Typography>
-          </Box>
+    <Paper elevation={0} sx={{ p: 3, border: `1px solid ${theme.palette.divider}`, borderRadius: 3 }}>
+      <Box display="flex" alignItems="center" gap={1} mb={3}>
+        <LocalOffer fontSize="small" color="secondary" />
+        <Box>
+          <Typography variant="h6" fontWeight={700}>
+            Category Performance
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            Revenue and profit breakdown by category (MMK)
+          </Typography>
         </Box>
-        
-        <ResponsiveContainer width="100%" height={350}>
-          <BarChart data={chartData}>
-            <CartesianGrid strokeDasharray="3 3" stroke={theme.palette.divider} />
-            <XAxis 
-              dataKey="category_name" 
-              stroke={theme.palette.text.secondary}
-              angle={-45}
-              textAnchor="end"
-              height={100}
-              style={{ fontSize: 11 }}
-            />
-            <YAxis 
-              stroke={theme.palette.text.secondary}
-              style={{ fontSize: 12 }}
-              tickFormatter={(value) => `₹${(value / 1000).toFixed(0)}k`}
-            />
-            <RechartsTooltip 
-              formatter={(value) => formatCurrency(value)}
-              contentStyle={{
-                backgroundColor: theme.palette.background.paper,
-                border: `1px solid ${theme.palette.divider}`,
-                borderRadius: 8,
-                boxShadow: theme.shadows[4]
-              }}
-            />
-            <Legend />
-            <Bar dataKey="revenue" fill="#6366f1" name="Revenue" radius={[8, 8, 0, 0]} />
-            <Bar dataKey="profit" fill="#10b981" name="Profit" radius={[8, 8, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
-      </Paper>
-    </Fade>
+      </Box>
+
+      <ResponsiveContainer width="100%" height={340}>
+        <BarChart data={chartData}>
+          <CartesianGrid strokeDasharray="3 3" stroke={theme.palette.divider} />
+          <XAxis
+            dataKey="category_name"
+            stroke={theme.palette.text.secondary}
+            angle={-25}
+            textAnchor="end"
+            height={75}
+            style={{ fontSize: 12 }}
+          />
+          <YAxis
+            stroke={theme.palette.text.secondary}
+            style={{ fontSize: 12 }}
+            width={78}
+            tickFormatter={formatCompactMMK}
+          />
+          <RechartsTooltip
+            formatter={(value) => formatCurrency(value)}
+            contentStyle={{
+              backgroundColor: theme.palette.background.paper,
+              border: `1px solid ${theme.palette.divider}`,
+              borderRadius: 8,
+            }}
+          />
+          <Legend />
+          <Bar dataKey="revenue" fill="#1D4ED8" name="Revenue" radius={[6, 6, 0, 0]} />
+          <Bar dataKey="profit" fill="#059669" name="Profit" radius={[6, 6, 0, 0]} />
+        </BarChart>
+      </ResponsiveContainer>
+    </Paper>
   );
 };
+
 export default CategoryPerformanceChart;

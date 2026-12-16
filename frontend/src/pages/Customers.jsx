@@ -1,6 +1,10 @@
 import React from "react";
-import { Box, Fab, useTheme, useMediaQuery } from "@mui/material";
-import { Add as AddIcon, Person as PersonIcon } from "@mui/icons-material";
+import { Box, Button, Fab, Stack, useTheme, useMediaQuery } from "@mui/material";
+import {
+  Add as AddIcon,
+  Download as DownloadIcon,
+  Person as PersonIcon,
+} from "@mui/icons-material";
 import CustomerDialog from "../components/Customers/CustomerDailog";
 import HeaderCard from "../components/HeaderCard";
 import CustomerFilters from "../components/Customers/CustomerFilters";
@@ -13,7 +17,6 @@ const Customers = () => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
 
-  // Use custom hook for all state management
   const {
     customersList,
     isLoading,
@@ -29,6 +32,7 @@ const Customers = () => {
     handleFilterChange,
     handleAddCustomer,
     handleEditCustomer,
+    handleExportCustomers,
     dialogOpen,
     editingCustomer,
     handleCloseDialog,
@@ -40,37 +44,33 @@ const Customers = () => {
   } = useCustomersState();
 
   return (
-    <Box sx={{ p: { xs: 2, md: 3 } }}>
-      {/* Header */}
+    <Box>
       <HeaderCard
         icon={<PersonIcon fontSize="large" />}
         title="Customer Management"
-        subtitle="Manage your customer relationships"
+        subtitle="Manage retail and wholesale customer profiles, orders, and credit limits"
         actionButton={
           !isMobile && (
-            <button
-              onClick={handleAddCustomer}
-              style={{
-                background: "rgba(255,255,255,0.2)",
-                border: "none",
-                borderRadius: "8px",
-                padding: "10px 20px",
-                color: "white",
-                cursor: "pointer",
-                fontSize: "16px",
-                fontWeight: 500,
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-              }}
-            >
-              <AddIcon /> Add Customer
-            </button>
+            <Stack direction="row" spacing={1.25}>
+              <Button
+                variant="outlined"
+                startIcon={<DownloadIcon />}
+                onClick={handleExportCustomers}
+              >
+                Export Excel
+              </Button>
+              <Button
+                variant="contained"
+                startIcon={<AddIcon />}
+                onClick={handleAddCustomer}
+              >
+                Add Customer
+              </Button>
+            </Stack>
           )
         }
       />
 
-      {/* Filters */}
       <CustomerFilters
         searchTerm={searchTerm}
         filterType={filterType}
@@ -78,7 +78,6 @@ const Customers = () => {
         onFilterChange={handleFilterChange}
       />
 
-      {/* Table */}
       <CustomerTable
         customers={customersList}
         isLoading={isLoading}
@@ -86,7 +85,6 @@ const Customers = () => {
         onDelete={handleDeleteClick}
       />
 
-      {/* Pagination */}
       {customersList.length > 0 && (
         <Box sx={{ mt: 3, mb: 2 }}>
           <PaginationComponent
@@ -103,7 +101,6 @@ const Customers = () => {
         </Box>
       )}
 
-      {/* Mobile FAB */}
       {isMobile && (
         <Fab
           color="primary"
@@ -112,7 +109,6 @@ const Customers = () => {
             position: "fixed",
             bottom: 16,
             right: 16,
-            background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
           }}
           onClick={handleAddCustomer}
         >
@@ -120,7 +116,6 @@ const Customers = () => {
         </Fab>
       )}
 
-      {/* Dialogs */}
       <DeleteConfirmDialog
         open={deleteDialogOpen}
         onClose={handleCloseDeleteDialog}

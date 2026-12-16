@@ -277,7 +277,7 @@ const ErrorBoundaryUI = ({
                   </Box>
 
                   {/* Error Stack (for development) */}
-                  {process.env.NODE_ENV === 'development' && error?.stack && (
+                  {import.meta.env.DEV && error?.stack && (
                     <Box>
                       <Typography variant="subtitle2" color="error" gutterBottom>
                         Stack Trace:
@@ -301,7 +301,7 @@ const ErrorBoundaryUI = ({
                   )}
 
                   {/* Component Stack */}
-                  {process.env.NODE_ENV === 'development' && errorInfo?.componentStack && (
+                  {import.meta.env.DEV && errorInfo?.componentStack && (
                     <Box>
                       <Typography variant="subtitle2" color="error" gutterBottom>
                         Component Stack:

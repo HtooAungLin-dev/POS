@@ -6,34 +6,27 @@ import {
   Snackbar,
   Backdrop,
   CircularProgress,
-  useMediaQuery,
-  useTheme,
+  Stack,
 } from "@mui/material";
-import { Add, Inventory } from "@mui/icons-material";
+import { Add, Download, Inventory, QrCodeScanner } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
 import { useCategories, useProducts } from "../hooks/useSWR";
 import { products as productsApi } from "../services/api";
 
-// Component imports
 import HeaderCard from "../components/HeaderCard";
 import PaginationComponent from "../components/Pagination";
 import ProductFilters from "../components/Products/ProductFilters";
 import ProductsList from "../components/Products/ProductsList";
 import DeleteProductDialog from "../components/Products/DeleteProductDialog";
-import ProductsSpeedDial from "../components/Products/ProductsSpeedDial";
-
-// Custom hook
+import BarcodeScannerDialog from "../components/Barcode/BarcodeScannerDialog";
 import { useProductsState } from "../hooks/useProductsState";
+import { exportProductsToExcel } from "../utils/exportExcel";
 
 const Products = () => {
-  const theme = useTheme();
   const navigate = useNavigate();
-  const isMobile = useMediaQuery(theme.breakpoints.down("md"));
-
-  // View mode state (grid or table)
   const [viewMode, setViewMode] = useState("grid");
+  const [scannerOpen, setScannerOpen] = useState(false);
 
-  // Use custom hook for state management
   const {
     currentPage,
     itemsPerPage,
@@ -62,7 +55,6 @@ const Products = () => {
     setSelectedProduct,
   } = useProductsState();
 
-  // API calls
   const { data: CategoriesData } = useCategories();
   const {
     data: productsData,
@@ -71,38 +63,42 @@ const Products = () => {
     error,
   } = useProducts(apiParams);
 
-  // Extract data from API response
   const products = productsData?.results || [];
   const totalCount = productsData?.count || 0;
   const totalPages = Math.ceil(totalCount / itemsPerPage);
 
-  // View mode change handler
   const handleViewModeChange = (newViewMode) => {
     setViewMode(newViewMode);
-    // Optional: Save to localStorage for persistence
     localStorage.setItem("productsViewMode", newViewMode);
   };
 
-  // Load saved view mode on mount
   React.useEffect(() => {
     const savedViewMode = localStorage.getItem("productsViewMode");
-    if (savedViewMode && (savedViewMode === "grid" || savedViewMode === "table")) {
+    if (savedViewMode === "grid" || savedViewMode === "table") {
       setViewMode(savedViewMode);
     }
   }, []);
 
-  // Delete handler
   const handleDeleteConfirm = async () => {
     try {
       await productsApi.delete(selectedProduct.id);
-      mutate(); // Refresh data
+      mutate();
       showSnackbar("Product deleted successfully", "success");
-    } catch (error) {
+    } catch {
       showSnackbar("Failed to delete product", "error");
     } finally {
       setDeleteDialogOpen(false);
       setSelectedProduct(null);
     }
+  };
+
+  const handleExport = () => {
+    if (products.length === 0) {
+      showSnackbar("No products to export", "warning");
+      return;
+    }
+    exportProductsToExcel(products);
+    showSnackbar(`Exported ${products.length} products to Excel`, "success");
   };
 
   if (error) {
@@ -116,14 +112,7 @@ const Products = () => {
   }
 
   return (
-    <Box
-      sx={{
-        width: "100%",
-        minHeight: "100vh",
-        p: { xs: 2, sm: 3 },
-      }}
-    >
-      {/* Loading Backdrop */}
+    <Box sx={{ width: "100%" }}>
       <Backdrop
         sx={{ color: "#fff", zIndex: (theme) => theme.zIndex.drawer + 1 }}
         open={isLoading && currentPage === 1}
@@ -131,31 +120,37 @@ const Products = () => {
         <CircularProgress color="inherit" />
       </Backdrop>
 
-      {/* Header Section */}
       <HeaderCard
-        icon={<Inventory fontSize="large" />}
-        title="Products Management"
-        subtitle={`Manage your Products (${totalCount.toLocaleString()} total)`}
+        icon={<Inventory />}
+        title="Products & Inventory"
+        subtitle={`Manage stock levels, barcodes, and MMK pricing (${totalCount.toLocaleString()} products)`}
         actionButton={
-          !isMobile && (
+          <Stack direction="row" spacing={1.25} flexWrap="wrap" useFlexGap>
+            <Button
+              variant="outlined"
+              startIcon={<QrCodeScanner />}
+              onClick={() => setScannerOpen(true)}
+            >
+              Scan Barcode
+            </Button>
+            <Button
+              variant="outlined"
+              startIcon={<Download />}
+              onClick={handleExport}
+            >
+              Export Excel
+            </Button>
             <Button
               variant="contained"
-              size="large"
               startIcon={<Add />}
               onClick={() => navigate("/products/new")}
-              sx={{
-                bgcolor: "rgba(255,255,255,0.2)",
-                "&:hover": { bgcolor: "rgba(255,255,255,0.3)" },
-                borderRadius: 2,
-              }}
             >
               Add Product
             </Button>
-          )
+          </Stack>
         }
       />
 
-      {/* Search, Filter and View Controls */}
       <ProductFilters
         searchQuery={searchQuery}
         onSearchChange={handleSearchChange}
@@ -174,9 +169,9 @@ const Products = () => {
         onClearFilters={handleClearFilters}
         viewMode={viewMode}
         onViewModeChange={handleViewModeChange}
+        onOpenScanner={() => setScannerOpen(true)}
       />
 
-      {/* Products Grid/List */}
       <ProductsList
         products={products}
         isLoading={isLoading}
@@ -188,7 +183,6 @@ const Products = () => {
         viewMode={viewMode}
       />
 
-      {/* Pagination */}
       {products.length > 0 && (
         <Box sx={{ mt: 4, mb: 2 }}>
           <PaginationComponent
@@ -205,7 +199,6 @@ const Products = () => {
         </Box>
       )}
 
-      {/* Delete Confirmation Dialog */}
       <DeleteProductDialog
         open={deleteDialogOpen}
         selectedProduct={selectedProduct}
@@ -213,10 +206,16 @@ const Products = () => {
         onConfirm={handleDeleteConfirm}
       />
 
-      {/* Snackbar for notifications */}
+      <BarcodeScannerDialog
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onProductFound={(product) => navigate(`/products/${product.id}`)}
+        title="Find Product by Barcode or SKU"
+      />
+
       <Snackbar
         open={snackbar.open}
-        autoHideDuration={6000}
+        autoHideDuration={5000}
         onClose={hideSnackbar}
       >
         <Alert
@@ -227,9 +226,6 @@ const Products = () => {
           {snackbar.message}
         </Alert>
       </Snackbar>
-
-      {/* Floating Speed Dial */}
-      {/* <ProductsSpeedDial onRefresh={() => mutate()} /> */}
     </Box>
   );
 };

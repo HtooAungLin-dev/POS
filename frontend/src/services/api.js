@@ -2,7 +2,7 @@
 // frontend/src/services/api.js
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -58,7 +58,7 @@ api.interceptors.request.use(
     }
 
     if (config.data instanceof FormData) {
-      config.headers['Content-Type'] = 'multipart/form-data';
+      delete config.headers['Content-Type'];
     } else {
       config.headers['Content-Type'] = 'application/json';
     }
@@ -92,8 +92,11 @@ api.interceptors.response.use(
           withCredentials: true,
         });
 
-        const { access } = response.data;
+        const { access, refresh: rotatedRefresh } = response.data;
         localStorage.setItem('access_token', access);
+        if (rotatedRefresh) {
+          localStorage.setItem('refresh_token', rotatedRefresh);
+        }
         originalRequest.headers.Authorization = `Bearer ${access}`;
 
         return api(originalRequest);
@@ -136,9 +139,10 @@ export const products = {
   create: (data) => api.post('/products/', data),
   update: (id, data) => api.put(`/products/${id}/`, data),
   delete: (id) => api.delete(`/products/${id}/`),
+  adjustStock: (id, data) => api.post(`/products/${id}/adjust_stock/`, data),
   getLowStock: () => api.get('/products/low_stock/'),
   getOutOfStock: () => api.get('/products/out_of_stock/'),
-  searchByBarcode: (barcode) => api.get(`/products/search_by_barcode/?barcode=${barcode}`),
+  searchByBarcode: (barcode) => api.get('/products/search_by_barcode/', { params: { barcode } }),
   
   // Image management endpoints
   getImages: (id) => api.get(`/products/${id}/images/`),
@@ -167,6 +171,7 @@ export const sales = {
   delete: (id) => api.delete(`/sales/${id}/`),
   cancelSale: (id, query) => api.post(`/sales/${id}/cancel_sale/${query}`),
   getTodaySales: () => api.get('/sales/today_sales/'),
+  getDailySummary: () => api.get('/sales/daily_summary/'),
   getSalesReport: (params) => api.get('/sales/sales_report/', { params }),
   getDashboardData: (params) => api.get('/sales/dashboard/', { params }),
   addPayment: (id, data) => api.post(`/sales/${id}/add_payment/`, data),

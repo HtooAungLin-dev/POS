@@ -118,16 +118,13 @@ const PaginationComponent = ({
           sx={{
             '& .MuiPaginationItem-root': {
               borderRadius: 2,
-              fontWeight: 500,
+              fontWeight: 600,
               '&.Mui-selected': {
-                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                color: 'white',
+                bgcolor: 'primary.main',
+                color: '#fff',
                 '&:hover': {
-                  background: 'linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%)',
+                  bgcolor: 'primary.dark',
                 },
-              },
-              '&:hover': {
-                backgroundColor: 'rgba(102, 126, 234, 0.1)',
               },
             },
           }}

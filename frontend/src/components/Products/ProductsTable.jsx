@@ -15,6 +15,8 @@ import {
   Box,
   Stack,
   LinearProgress,
+  useTheme,
+  alpha,
 } from "@mui/material";
 import {
   Inventory2,
@@ -22,76 +24,51 @@ import {
   Edit,
   Delete,
   ContentCopy,
-  TrendingUp,
   Warning,
   CheckCircle,
 } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
 import EllipsisTooltipTypography from "../EllipsisTooltipTypography";
+import { formatCurrency } from "../../utils/utilitys";
 
 const ProductsTable = ({ products, handleDeleteClick }) => {
   const navigate = useNavigate();
+  const theme = useTheme();
 
-  // Helper functions
   const getStockStatus = (product) => {
     if (product.stock_quantity === 0) {
-      return {
-        label: "Out of Stock",
-        color: "error",
-        severity: "critical",
-      };
+      return { label: "Out of Stock", color: "error", severity: "critical" };
     }
     if (product.is_low_stock) {
-      return {
-        label: "Low Stock",
-        color: "warning",
-        severity: "warning",
-      };
+      return { label: "Low Stock", color: "warning", severity: "warning" };
     }
-    if (product.stock_quantity >= product.max_stock_level * 0.8) {
-      return {
-        label: "Optimal",
-        color: "success",
-        severity: "info",
-      };
+    if (product.max_stock_level > 0 && product.stock_quantity >= product.max_stock_level * 0.8) {
+      return { label: "Optimal", color: "success", severity: "info" };
     }
-    return {
-      label: "In Stock",
-      color: "success",
-      severity: "low",
-    };
+    return { label: "In Stock", color: "success", severity: "low" };
   };
 
   const getProfitMargin = (product) => {
-    if (parseFloat(product.selling_price) === 0) return 0;
-    return (
-      ((product.selling_price - product.cost_price) / product.selling_price) *
-      100
-    ).toFixed(1);
+    const sell = parseFloat(product.selling_price || 0);
+    if (sell <= 0) return "0.0";
+    return (((sell - parseFloat(product.cost_price || 0)) / sell) * 100).toFixed(1);
   };
 
   const getStockUtilization = (product) => {
-    if (product.max_stock_level === 0) return 0;
-    return ((product.stock_quantity / product.max_stock_level) * 100).toFixed(
-      0
-    );
+    if (!product.max_stock_level) return 0;
+    return Math.min(100, Math.round((product.stock_quantity / product.max_stock_level) * 100));
   };
 
   const handleCopySKU = async (sku) => {
     try {
       await navigator.clipboard.writeText(sku);
-      console.log("SKU copied to clipboard");
     } catch (err) {
       console.error("Failed to copy SKU:", err);
     }
   };
 
   const getFirstImage = (product) => {
-    if (
-      product.images &&
-      Array.isArray(product.images) &&
-      product.images.length > 0
-    ) {
+    if (product.images && Array.isArray(product.images) && product.images.length > 0) {
       return product.images[0].image || product.images[0];
     }
     return product.image;
@@ -100,73 +77,31 @@ const ProductsTable = ({ products, handleDeleteClick }) => {
   return (
     <TableContainer
       component={Paper}
+      elevation={0}
       sx={{
         borderRadius: 3,
-        border: "1px solid rgba(0,0,0,0.06)",
+        border: `1px solid ${theme.palette.divider}`,
         overflow: "auto",
-        maxWidth: "100%",
       }}
     >
-      <Table sx={{ minWidth: 1200 }}>
+      <Table sx={{ minWidth: 1100 }}>
         <TableHead>
           <TableRow>
-            <TableCell
-              sx={{
-                fontWeight: 700,
-                fontSize: "0.875rem",
-                minWidth: 280,
-                left: 0,
-                zIndex: 2,
-                borderRight: "1px solid rgba(0,0,0,0.06)",
-              }}
-            >
-              Product
-            </TableCell>
-            <TableCell
-              sx={{ fontWeight: 700, fontSize: "0.875rem", minWidth: 140 }}
-            >
-              SKU
-            </TableCell>
-            <TableCell
-              sx={{ fontWeight: 700, fontSize: "0.875rem", minWidth: 120 }}
-            >
-              Category
-            </TableCell>
-            <TableCell
-              align="right"
-              sx={{ fontWeight: 700, fontSize: "0.875rem", minWidth: 120 }}
-            >
-              Price
-            </TableCell>
-            <TableCell
-              align="center"
-              sx={{ fontWeight: 700, fontSize: "0.875rem", minWidth: 100 }}
-            >
-              Margin
-            </TableCell>
-            <TableCell
-              align="center"
-              sx={{ fontWeight: 700, fontSize: "0.875rem", minWidth: 150 }}
-            >
-              Stock Level
-            </TableCell>
-            <TableCell
-              align="center"
-              sx={{ fontWeight: 700, fontSize: "0.875rem", minWidth: 120 }}
-            >
-              Status
-            </TableCell>
+            <TableCell sx={{ minWidth: 250 }}>Product</TableCell>
+            <TableCell sx={{ minWidth: 150 }}>SKU &amp; Barcode</TableCell>
+            <TableCell sx={{ minWidth: 120 }}>Category</TableCell>
+            <TableCell align="right" sx={{ minWidth: 150 }}>Selling / Cost (MMK)</TableCell>
+            <TableCell align="center" sx={{ minWidth: 90 }}>Margin</TableCell>
+            <TableCell align="center" sx={{ minWidth: 140 }}>Stock Level</TableCell>
+            <TableCell align="center" sx={{ minWidth: 120 }}>Status</TableCell>
             <TableCell
               align="center"
               sx={{
-                fontWeight: 700,
-                fontSize: "0.875rem",
-                minWidth: 140,
+                minWidth: 130,
                 position: "sticky",
                 right: 0,
                 zIndex: 2,
-                borderLeft: "1px solid rgba(0,0,0,0.06)",
-                bgcolor: "background.paper",
+                borderLeft: `1px solid ${theme.palette.divider}`,
               }}
             >
               Actions
@@ -181,185 +116,110 @@ const ProductsTable = ({ products, handleDeleteClick }) => {
             const firstImage = getFirstImage(product);
 
             return (
-              <TableRow
-                key={product.id}
-                sx={{
-                  borderLeft:
-                    stockStatus.severity === "critical"
-                      ? "4px solid #d32f2f"
-                      : "none",
-                  transition: "all 0.2s ease",
-                }}
-              >
-                {/* Product Info - Sticky */}
-                <TableCell
-                  sx={{
-                    left: 0,
-                    zIndex: 1,
-                    borderRight: "1px solid rgba(0,0,0,0.06)",
-                  }}
-                >
-                  <Box display="flex" alignItems="center" gap={2}>
+              <TableRow key={product.id} hover>
+                <TableCell>
+                  <Box display="flex" alignItems="center" gap={1.5}>
                     <Avatar
                       src={firstImage}
                       alt={product.name}
                       variant="rounded"
-                      sx={{ width: 56, height: 56 }}
+                      sx={{ width: 44, height: 44 }}
                     >
-                      <Inventory2 />
+                      <Inventory2 fontSize="small" />
                     </Avatar>
                     <Box>
                       <EllipsisTooltipTypography
                         variant="body2"
                         fontWeight={600}
-                        sx={{ maxWidth: 180 }}
+                        sx={{ maxWidth: 200 }}
                       >
                         {product.name}
                       </EllipsisTooltipTypography>
-                      {product.tax_rate > 0 && (
-                        <Typography
-                          variant="caption"
-                          color="text.secondary"
-                          sx={{ fontSize: "0.7rem" }}
-                        >
-                          Tax: {product.tax_rate}%
-                        </Typography>
-                      )}
+                      <Typography variant="caption" color="text.secondary">
+                        Tax: {product.tax_rate || 0}%
+                      </Typography>
                     </Box>
                   </Box>
                 </TableCell>
 
-                {/* SKU */}
                 <TableCell>
-                  <Stack direction="row" spacing={0.5} alignItems="center">
-                    <Chip
-                      label={product.sku}
-                      size="small"
-                      variant="outlined"
-                      sx={{
-                        fontSize: "0.75rem",
-                        fontWeight: 600,
-                        height: 24,
-                      }}
-                    />
-                    <Tooltip title="Copy SKU">
-                      <IconButton
-                        size="small"
-                        onClick={() => handleCopySKU(product.sku)}
-                      >
-                        <ContentCopy sx={{ fontSize: 16 }} />
-                      </IconButton>
-                    </Tooltip>
+                  <Stack spacing={0.25}>
+                    <Stack direction="row" spacing={0.5} alignItems="center">
+                      <Typography variant="caption" className="font-mono" fontWeight={600}>
+                        {product.sku}
+                      </Typography>
+                      <Tooltip title="Copy SKU">
+                        <IconButton size="small" onClick={() => handleCopySKU(product.sku)}>
+                          <ContentCopy sx={{ fontSize: 13 }} />
+                        </IconButton>
+                      </Tooltip>
+                    </Stack>
+                    {product.barcode && (
+                      <Typography variant="caption" color="text.secondary" className="font-mono" sx={{ fontSize: "0.7rem" }}>
+                        {product.barcode}
+                      </Typography>
+                    )}
                   </Stack>
                 </TableCell>
 
-                {/* Category */}
                 <TableCell>
-                  <Typography variant="body2" sx={{ fontSize: "0.875rem" }}>
-                    {product.category_name || "-"}
-                  </Typography>
+                  <Typography variant="body2">{product.category_name || "-"}</Typography>
                 </TableCell>
 
-                {/* Price */}
                 <TableCell align="right">
-                  <Typography
-                    variant="body2"
-                    fontWeight={700}
-                    color="primary"
-                    sx={{ fontSize: "0.9rem" }}
-                  >
-                    ₹
-                    {product.selling_price.toLocaleString("en-IN", {
-                      maximumFractionDigits: 0,
-                    })}
+                  <Typography variant="body2" fontWeight={700} color="primary.main" className="tabular-nums">
+                    {formatCurrency(product.selling_price)}
                   </Typography>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{
-                      textDecoration: "line-through",
-                      fontSize: "0.7rem",
-                    }}
-                  >
-                    ₹
-                    {product.cost_price.toLocaleString("en-IN", {
-                      maximumFractionDigits: 0,
-                    })}
+                  <Typography variant="caption" color="text.secondary" className="tabular-nums">
+                    Cost: {formatCurrency(product.cost_price)}
                   </Typography>
                 </TableCell>
 
-                {/* Profit Margin */}
                 <TableCell align="center">
                   <Chip
                     label={`${profitMargin}%`}
                     size="small"
-                    icon={<TrendingUp sx={{ fontSize: 14 }} />}
                     color={
-                      profitMargin >= 30
+                      parseFloat(profitMargin) >= 30
                         ? "success"
-                        : profitMargin >= 20
-                        ? "info"
-                        : profitMargin >= 10
-                        ? "warning"
-                        : "error"
+                        : parseFloat(profitMargin) >= 15
+                          ? "primary"
+                          : "warning"
                     }
-                    sx={{
-                      fontSize: "0.75rem",
-                      fontWeight: 700,
-                      height: 26,
-                    }}
+                    variant="outlined"
+                    sx={{ fontWeight: 700, height: 24 }}
                   />
                 </TableCell>
 
-                {/* Stock Level */}
                 <TableCell align="center">
-                  <Box sx={{ minWidth: 120 }}>
-                    <Stack
-                      direction="row"
-                      justifyContent="space-between"
-                      alignItems="center"
-                      sx={{ mb: 0.5 }}
-                    >
+                  <Box sx={{ minWidth: 110 }}>
+                    <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.5 }}>
                       <Typography
                         variant="caption"
                         fontWeight={700}
-                        sx={{
-                          fontSize: "0.75rem",
-                          color: stockStatus.color + ".main",
-                        }}
+                        color={`${stockStatus.color}.main`}
                       >
                         {product.stock_quantity}
                       </Typography>
-                      <Typography
-                        variant="caption"
-                        color="text.secondary"
-                        sx={{ fontSize: "0.7rem" }}
-                      >
-                        / {product.max_stock_level}
+                      <Typography variant="caption" color="text.secondary">
+                        / {product.max_stock_level || "—"}
                       </Typography>
                     </Stack>
                     <LinearProgress
                       variant="determinate"
-                      value={Math.min(parseFloat(stockUtilization), 100)}
-                      sx={{
-                        height: 6,
-                        borderRadius: 3,
-                        bgcolor: "rgba(0,0,0,0.08)",
-                        "& .MuiLinearProgress-bar": {
-                          borderRadius: 3,
-                          background:
-                            stockStatus.severity === "critical"
-                              ? "linear-gradient(90deg, #d32f2f 0%, #f44336 100%)"
-                              : stockStatus.severity === "warning"
-                              ? "linear-gradient(90deg, #ff9800 0%, #fbc02d 100%)"
-                              : "linear-gradient(90deg, #4caf50 0%, #45a049 100%)",
-                        },
-                      }}
+                      value={stockUtilization}
+                      color={
+                        stockStatus.severity === "critical"
+                          ? "error"
+                          : stockStatus.severity === "warning"
+                            ? "warning"
+                            : "success"
+                      }
+                      sx={{ height: 6, borderRadius: 3 }}
                     />
                   </Box>
                 </TableCell>
 
-                {/* Status */}
                 <TableCell align="center">
                   <Chip
                     label={stockStatus.label}
@@ -372,35 +232,27 @@ const ProductsTable = ({ products, handleDeleteClick }) => {
                         <CheckCircle sx={{ fontSize: 14 }} />
                       ) : undefined
                     }
-                    sx={{
-                      fontSize: "0.75rem",
-                      fontWeight: 700,
-                      height: 26,
-                    }}
+                    sx={{ fontWeight: 700, height: 24 }}
                   />
                 </TableCell>
 
-                {/* Actions - Sticky */}
                 <TableCell
                   align="center"
-                  className="sticky-cell"
                   sx={{
                     position: "sticky",
                     right: 0,
                     bgcolor: "background.paper",
                     zIndex: 1,
-                    borderLeft: "1px solid rgba(0,0,0,0.06)",
+                    borderLeft: `1px solid ${theme.palette.divider}`,
                   }}
                 >
                   <Stack direction="row" spacing={0.5} justifyContent="center">
-                    <Tooltip title="View Details">
+                    <Tooltip title="View Details & Barcodes">
                       <IconButton
                         size="small"
                         color="primary"
                         onClick={() => navigate(`/products/${product.id}`)}
-                        sx={{
-                          "&:hover": { bgcolor: "primary.light" },
-                        }}
+                        sx={{ "&:hover": { bgcolor: alpha(theme.palette.primary.main, 0.1) } }}
                       >
                         <Visibility fontSize="small" />
                       </IconButton>
@@ -410,9 +262,7 @@ const ProductsTable = ({ products, handleDeleteClick }) => {
                         size="small"
                         color="primary"
                         onClick={() => navigate(`/products/${product.id}/edit`)}
-                        sx={{
-                          "&:hover": { bgcolor: "primary.light" },
-                        }}
+                        sx={{ "&:hover": { bgcolor: alpha(theme.palette.primary.main, 0.1) } }}
                       >
                         <Edit fontSize="small" />
                       </IconButton>
@@ -422,9 +272,7 @@ const ProductsTable = ({ products, handleDeleteClick }) => {
                         size="small"
                         color="error"
                         onClick={(e) => handleDeleteClick(e, product)}
-                        sx={{
-                          "&:hover": { bgcolor: "error.light" },
-                        }}
+                        sx={{ "&:hover": { bgcolor: alpha(theme.palette.error.main, 0.1) } }}
                       >
                         <Delete fontSize="small" />
                       </IconButton>

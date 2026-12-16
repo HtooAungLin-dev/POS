@@ -18,6 +18,7 @@ class Sale(TimestampedModel):
     PAYMENT_METHOD_CHOICES = [
         ('cash', 'Cash'),
         ('card', 'Card'),
+        ('mobile_pay', 'Mobile Pay'),
         ('upi', 'UPI'),
         ('bank_transfer', 'Bank Transfer'),
         ('credit', 'Credit'),
@@ -25,13 +26,14 @@ class Sale(TimestampedModel):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     sale_number = models.CharField(max_length=50, unique=True, editable=False)
-    customer = models.ForeignKey('customers.Customer', on_delete=models.PROTECT)
+    customer = models.ForeignKey('customers.Customer', on_delete=models.PROTECT, null=True, blank=True)
     sale_date = models.DateTimeField(auto_now_add=True)
     due_date = models.DateField(null=True, blank=True)
 
     subtotal = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     tax_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     discount_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    extra_discount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     total_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     paid_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
 
@@ -92,7 +94,10 @@ class Sale(TimestampedModel):
                 output_field=models.DecimalField()
             )
         )
-        self.discount_amount = (discount_result['total'] or Decimal('0')).quantize(
+        item_discount = (discount_result['total'] or Decimal('0')).quantize(
+            Decimal('0.01'), rounding=ROUND_HALF_UP
+        )
+        self.discount_amount = (item_discount + Decimal(str(self.extra_discount))).quantize(
             Decimal('0.01'), rounding=ROUND_HALF_UP
         )
 

@@ -60,6 +60,40 @@ class SaleViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(salesperson=self.request.user)
+
+    def create(self, request, *args, **kwargs):
+        """Return the complete sale representation expected by the receipt UI."""
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        self.perform_create(serializer)
+        headers = self.get_success_headers(serializer.data)
+        response_serializer = SaleSerializer(
+            serializer.instance,
+            context=self.get_serializer_context(),
+        )
+        return Response(response_serializer.data, status=status.HTTP_201_CREATED, headers=headers)
+
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        if isinstance(response.data, dict) and 'results' in response.data:
+            summary_queryset = self.filter_queryset(self.get_queryset())
+            totals = summary_queryset.aggregate(
+                total_sales_count=Count('id'),
+                gross_revenue=Sum('total_amount'),
+                total_paid=Sum('paid_amount'),
+                total_outstanding=Sum(F('total_amount') - F('paid_amount') - F('refunded_amount')),
+            )
+            response.data['summary'] = {
+                'total_sales_count': totals['total_sales_count'] or 0,
+                'revenue_metrics': {
+                    'gross_revenue': str(totals['gross_revenue'] or Decimal('0.00')),
+                },
+                'payment_metrics': {
+                    'total_paid': str(totals['total_paid'] or Decimal('0.00')),
+                    'total_outstanding': str(totals['total_outstanding'] or Decimal('0.00')),
+                },
+            }
+        return response
     
     def parse_date(self, date_str):
         """Parse date string to date object"""
@@ -70,6 +104,85 @@ class SaleViewSet(viewsets.ModelViewSet):
         except ValueError:
             logger.warning(f"Invalid date format: {date_str}")
             return None
+
+    def _date_filtered_sales(self, request):
+        queryset = self.filter_queryset(self.get_queryset())
+        start_date = self.parse_date(request.query_params.get('start_date'))
+        end_date = self.parse_date(request.query_params.get('end_date'))
+        if start_date:
+            queryset = queryset.filter(sale_date__date__gte=start_date)
+        if end_date:
+            queryset = queryset.filter(sale_date__date__lte=end_date)
+        return queryset
+
+    @action(detail=False, methods=['get'])
+    def today_sales(self, request):
+        queryset = self.get_queryset().filter(sale_date__date=timezone.localdate())
+        return Response(SaleSerializer(queryset, many=True, context=self.get_serializer_context()).data)
+
+    @action(detail=False, methods=['get'])
+    def daily_summary(self, request):
+        today = timezone.localdate()
+        queryset = self.get_queryset().filter(sale_date__date=today).exclude(
+            payment_status__in=['cancelled', 'refunded']
+        )
+        totals = queryset.aggregate(
+            sales_count=Count('id'),
+            gross_revenue=Sum('total_amount'),
+        )
+        by_method = {
+            method: {'count': 0, 'amount': '0.00'}
+            for method, _label in Sale.PAYMENT_METHOD_CHOICES
+        }
+        method_totals = queryset.values('payment_method').annotate(
+            count=Count('id'), amount=Sum('total_amount')
+        )
+        for item in method_totals:
+            by_method[item['payment_method']] = {
+                'count': item['count'],
+                'amount': str(item['amount'] or Decimal('0.00')),
+            }
+        return Response({
+            'date': today.isoformat(),
+            'sales_count': totals['sales_count'] or 0,
+            'gross_revenue': str(totals['gross_revenue'] or Decimal('0.00')),
+            'by_method': by_method,
+        })
+
+    @action(detail=False, methods=['get'])
+    def sales_report(self, request):
+        queryset = self._date_filtered_sales(request)
+        page = self.paginate_queryset(queryset)
+        sales = page if page is not None else queryset
+        payload = SaleSerializer(sales, many=True, context=self.get_serializer_context()).data
+        if page is not None:
+            response = self.get_paginated_response(payload)
+            response.data['summary'] = self._build_report_summary(queryset)
+            return response
+        return Response({'results': payload, 'summary': self._build_report_summary(queryset)})
+
+    @action(detail=False, methods=['get'])
+    def dashboard(self, request):
+        queryset = self._date_filtered_sales(request)
+        return Response(self._build_report_summary(queryset))
+
+    def _build_report_summary(self, queryset):
+        totals = queryset.aggregate(
+            total_sales_count=Count('id'),
+            gross_revenue=Sum('total_amount'),
+            total_paid=Sum('paid_amount'),
+            total_outstanding=Sum(F('total_amount') - F('paid_amount') - F('refunded_amount')),
+        )
+        return {
+            'total_sales_count': totals['total_sales_count'] or 0,
+            'revenue_metrics': {
+                'gross_revenue': str(totals['gross_revenue'] or Decimal('0.00')),
+            },
+            'payment_metrics': {
+                'total_paid': str(totals['total_paid'] or Decimal('0.00')),
+                'total_outstanding': str(totals['total_outstanding'] or Decimal('0.00')),
+            },
+        }
 
     def destroy(self, request, *args, **kwargs):
         """Soft delete and restore stock (calls cancel_sale first if needed)"""

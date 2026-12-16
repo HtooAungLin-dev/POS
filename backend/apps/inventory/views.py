@@ -5,7 +5,7 @@ from django.db.models.functions import Coalesce, Cast
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
-from .models import Category, Product, StockMovement, ProductImage
+from .models import Category, Product, StockMovement, ProductImage, generate_barcode
 from .serializers import (
     CategorySerializer, ProductSerializer, ProductListSerializer, 
     StockMovementSerializer, ProductImageSerializer
@@ -13,6 +13,9 @@ from .serializers import (
 from rest_framework.filters import OrderingFilter
 from django_filters import rest_framework as fieldfilters
 from django_filters.rest_framework import DjangoFilterBackend
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+from rest_framework.exceptions import ValidationError
 from config.pagination import StandardResultsSetPagination
 from rest_framework.permissions import IsAuthenticated
 
@@ -99,20 +102,163 @@ class ProductViewSet(viewsets.ModelViewSet):
         serializer = ProductListSerializer(out_of_stock_products, many=True)
         return Response(serializer.data)
 
+    @action(detail=True, methods=['post'])
+    def generate_barcode(self, request, pk=None):
+        """Generate and save a barcode for a product that does not have one."""
+        product = self.get_object()
+
+        if not product.barcode:
+            product.barcode = generate_barcode()
+            product.save(update_fields=['barcode'])
+
+        return Response({
+            'success': True,
+            'product_id': product.id,
+            'product_name': product.name,
+            'barcode': product.barcode,
+        })
+
     @action(detail=False, methods=['get'])
     def search_by_barcode(self, request):
-        """Search product by barcode."""
-        barcode = request.query_params.get('barcode')
+        barcode = request.query_params.get('barcode', '').strip()
+
         if not barcode:
-            return Response({'error': 'Barcode parameter required'},
-                            status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {'error': 'Barcode is required'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        product = self.get_queryset().filter(barcode=barcode).first()
+
+        if not product:
+            return Response(
+                {'error': 'Product not found', 'barcode': barcode},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        return Response(ProductSerializer(
+            product,
+            context={'request': request}
+        ).data)
+
+    @action(detail=False, methods=['post'], url_path='scan-stock')
+    def scan_stock(self, request):
+        barcode = str(request.data.get('barcode', '')).strip()
+        quantity = request.data.get('quantity', 1)
+        movement_type = request.data.get('movement_type', 'in')
+
+        if not barcode:
+            return Response(
+                {'error': 'Barcode is required'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if movement_type not in ['in', 'out']:
+            return Response(
+                {'error': 'Movement type must be in or out'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
         try:
-            product = self.get_queryset().get(barcode=barcode)
-            serializer = ProductSerializer(product)
-            return Response(serializer.data)
+            quantity = int(quantity)
+            if quantity <= 0:
+                raise ValueError()
+        except (ValueError, TypeError):
+            return Response(
+                {'error': 'Quantity must be a positive integer'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            with transaction.atomic():
+                product = Product.objects.select_for_update().get(
+                    barcode=barcode,
+                    is_active=True
+                )
+
+                if movement_type == 'out':
+                    if product.stock_quantity < quantity:
+                        return Response(
+                            {'error': 'Insufficient stock'},
+                            status=status.HTTP_400_BAD_REQUEST
+                        )
+                    product.stock_quantity -= quantity
+                else:
+                    product.stock_quantity += quantity
+
+                product.save(update_fields=[
+                    'stock_quantity',
+                    'updated_at'
+                ])
+
+                movement = StockMovement.objects.create(
+                    product=product,
+                    movement_type=movement_type,
+                    quantity=quantity,
+                    reference=f'BARCODE-SCAN-{barcode}',
+                    notes='Inventory updated using barcode scanner',
+                    user=request.user
+                )
+
+            return Response({
+                'success': True,
+                'product': product.name,
+                'barcode': product.barcode,
+                'quantity_changed': quantity,
+                'movement_type': movement.movement_type,
+                'remaining_stock': product.stock_quantity
+            })
+
         except Product.DoesNotExist:
-            return Response({'error': 'Product not found'},
-                            status=status.HTTP_404_NOT_FOUND)
+            return Response(
+                {'error': 'Product not found'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+    @action(detail=True, methods=['post'])
+    def adjust_stock(self, request, pk=None):
+        """Apply the add/remove stock adjustment submitted by the product detail UI."""
+        adjustment_type = request.data.get('type')
+        if adjustment_type not in ['add', 'remove']:
+            return Response(
+                {'error': 'Type must be add or remove'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            quantity = int(request.data.get('quantity'))
+            if quantity <= 0:
+                raise ValueError
+        except (TypeError, ValueError):
+            return Response(
+                {'error': 'Quantity must be a positive integer'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        with transaction.atomic():
+            product = get_object_or_404(
+                self.get_queryset().select_for_update(),
+                pk=pk,
+            )
+            delta = quantity if adjustment_type == 'add' else -quantity
+            if product.stock_quantity + delta < 0:
+                return Response(
+                    {'error': 'Cannot remove more stock than is currently available'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            product.stock_quantity += delta
+            product.save(update_fields=['stock_quantity', 'updated_at'])
+            StockMovement.objects.create(
+                product=product,
+                movement_type='in' if delta > 0 else 'out',
+                quantity=delta,
+                reference=str(request.data.get('reference', '')).strip(),
+                notes=str(request.data.get('notes', '')).strip(),
+                user=request.user,
+            )
+
+        return Response(ProductSerializer(product, context={'request': request}).data)
 
     @action(detail=True, methods=['get'])
     def images(self, request, pk=None):
@@ -161,7 +307,6 @@ class ProductViewSet(viewsets.ModelViewSet):
         except ProductImage.DoesNotExist:
             return Response({'error': 'Image not found for this product.'},
                             status=status.HTTP_404_NOT_FOUND)
-        
 
 class StockMovementFilter(fieldfilters.FilterSet):
     class Meta:

@@ -17,7 +17,7 @@ import {
   Menu,
   MenuItem,
   Badge,
-  Chip,
+  Button,
   useTheme,
   alpha,
   Tooltip,
@@ -25,14 +25,16 @@ import {
 import {
   Menu as MenuIcon,
   Dashboard as DashboardIcon,
-  Inventory as InventoryIcon,
+  Inventory2 as InventoryIcon,
   People as PeopleIcon,
   Settings as SettingsIcon,
   AccountCircle,
   Logout,
   Notifications as NotificationsIcon,
   Store as StoreIcon,
-  Receipt as ReceiptIcon,
+  ReceiptLong as ReceiptIcon,
+  PointOfSale as PosIcon,
+  QrCodeScanner as ScannerIcon,
 } from "@mui/icons-material";
 import { useAuth } from "../../hooks/useAuth";
 import { ThemeToggleButton } from "../ThemeToggleButton";
@@ -40,29 +42,16 @@ import { useVendors, useNotificationStats } from "../../hooks/useSWR";
 import NotificationMenu from "./NotificationMenu";
 import CustomSnackbar from "../CustomSnackbar";
 import VendorCreateDialog from "../VendorCreateDialog";
+import BarcodeScannerDialog from "../Barcode/BarcodeScannerDialog";
 
-const drawerWidth = 280;
+const drawerWidth = 264;
 
 const menuItems = [
-  { text: "Dashboard", icon: <DashboardIcon />, path: "/", color: "#1976d2" },
-  {
-    text: "Products",
-    icon: <InventoryIcon />,
-    path: "/products",
-    color: "#ed6c02",
-  },
-  {
-    text: "Sales",
-    icon: <ReceiptIcon />,
-    path: "/sales",
-    color: "#5e35b1",
-  },
-  {
-    text: "Customers",
-    icon: <PeopleIcon />,
-    path: "/customers",
-    color: "#5e35b1",
-  },
+  { text: "Dashboard", icon: <DashboardIcon fontSize="small" />, path: "/" },
+  { text: "POS Register", icon: <PosIcon fontSize="small" />, path: "/sales/create" },
+  { text: "Products", icon: <InventoryIcon fontSize="small" />, path: "/products" },
+  { text: "Sales & Invoices", icon: <ReceiptIcon fontSize="small" />, path: "/sales" },
+  { text: "Customers", icon: <PeopleIcon fontSize="small" />, path: "/customers" },
 ];
 
 const Layout = () => {
@@ -70,9 +59,10 @@ const Layout = () => {
   const [anchorEl, setAnchorEl] = useState(null);
   const [vendorDialogOpen, setVendorDialogOpen] = useState(false);
   const [notificationAnchor, setNotificationAnchor] = useState(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
+
   const {
     data: vendorData,
-    isLoading,
     error: vendorError,
     mutate: vendorRefresh,
   } = useVendors();
@@ -94,47 +84,30 @@ const Layout = () => {
 
   useEffect(() => {
     const errors = [];
-    if (vendorError?.response?.data?.error)
-      errors.push(vendorError?.response?.data?.error);
+    if (vendorError?.response?.data?.error) {
+      errors.push(vendorError.response.data.error);
+    }
     if (
-      vendorError?.response?.data?.error ===
-      "No vendor associated with this user"
+      vendorError?.response?.data?.error === "No vendor associated with this user"
     ) {
       setVendorDialogOpen(true);
     }
-    if (notificationError?.response?.data?.error)
-      errors.push(notificationError?.response?.data?.error);
-
-    if (errors.length > 0) {
-      setError(errors.join("\n"));
-    } else {
-      setError(null);
+    if (notificationError?.response?.data?.error) {
+      errors.push(notificationError.response.data.error);
     }
+
+    setError(errors.length > 0 ? errors.join("\n") : null);
   }, [vendorError, notificationError]);
 
   const navigate = useNavigate();
   const location = useLocation();
   const theme = useTheme();
 
-  const handleDrawerToggle = () => {
-    setMobileOpen(!mobileOpen);
-  };
-
-  const handleMenuOpen = (event) => {
-    setAnchorEl(event.currentTarget);
-  };
-
-  const handleMenuClose = () => {
-    setAnchorEl(null);
-  };
-
-  const handleNotificationOpen = (event) => {
-    setNotificationAnchor(event.currentTarget);
-  };
-
-  const handleNotificationClose = () => {
-    setNotificationAnchor(null);
-  };
+  const handleDrawerToggle = () => setMobileOpen(!mobileOpen);
+  const handleMenuOpen = (event) => setAnchorEl(event.currentTarget);
+  const handleMenuClose = () => setAnchorEl(null);
+  const handleNotificationOpen = (event) => setNotificationAnchor(event.currentTarget);
+  const handleNotificationClose = () => setNotificationAnchor(null);
 
   const handleLogout = () => {
     logout();
@@ -143,132 +116,108 @@ const Layout = () => {
   };
 
   const isActiveRoute = (path) => {
-    return location.pathname === path;
+    if (path === "/") return location.pathname === "/";
+    if (path === "/sales") {
+      return (
+        location.pathname === "/sales" ||
+        (location.pathname.startsWith("/sales/") &&
+          location.pathname !== "/sales/create")
+      );
+    }
+    return location.pathname === path || location.pathname.startsWith(`${path}/`);
+  };
+
+  const handleScannedProduct = (product) => {
+    setSnackbar({
+      open: true,
+      message: `Found ${product.name} (${product.sku})`,
+      severity: "success",
+    });
+    navigate(`/products/${product.id}`);
   };
 
   const unreadCount = notificationStats?.unread || 0;
 
   const drawer = (
     <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
-      <CustomSnackbar
-        open={Boolean(error)}
-        severity="error"
-        message={error}
-        onClose={() => setError(null)}
-      />
-      <VendorCreateDialog
-        open={vendorDialogOpen}
-        onClose={() => setVendorDialogOpen(false)}
-        canManageVendor={canManageVendor}
-        vendorDetails={vendorData}
-        mutate={vendorRefresh}
-        setSnackbar={setSnackbar}
-      />
       <Box
         sx={{
-          p: 3,
-          background: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`,
-          color: "white",
-          position: "relative",
-          overflow: "hidden",
-          "&::before": {
-            content: '""',
-            position: "absolute",
-            top: 0,
-            right: 0,
-            width: "150px",
-            height: "150px",
-            background: "rgba(255, 255, 255, 0.05)",
-            borderRadius: "50%",
-            transform: "translate(30%, -30%)",
-          },
+          px: 2.5,
+          py: 2.25,
+          borderBottom: `1px solid ${theme.palette.divider}`,
+          display: "flex",
+          alignItems: "center",
+          gap: 1.75,
         }}
       >
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: 2,
-            mb: 1.5,
-            position: "relative",
-            zIndex: 1,
-          }}
-        >
-          {vendorData?.logo ? (
-            <Box
-              sx={{
-                width: 48,
-                height: 48,
-                borderRadius: 2,
-                overflow: "hidden",
-                backgroundColor: "rgba(255, 255, 255, 0.15)",
-                backdropFilter: "blur(10px)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                border: "2px solid rgba(255, 255, 255, 0.2)",
-              }}
-            >
-              <img
-                src={vendorData.logo}
-                alt={vendorData.name}
-                style={{
-                  width: "100%",
-                  height: "100%",
-                  objectFit: "cover",
-                }}
-                onError={(e) => {
-                  e.target.style.display = "none";
-                  e.target.parentElement.innerHTML = `<svg style="width: 28px; height: 28px; color: white;"><use href="#store-icon" /></svg>`;
-                }}
-              />
-            </Box>
-          ) : (
-            <Box
-              sx={{
-                width: 48,
-                height: 48,
-                borderRadius: 2,
-                backgroundColor: "rgba(255, 255, 255, 0.15)",
-                backdropFilter: "blur(10px)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                border: "2px solid rgba(255, 255, 255, 0.2)",
-              }}
-            >
-              <StoreIcon sx={{ fontSize: 28 }} />
-            </Box>
-          )}
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography
-              variant="h5"
-              fontWeight="700"
-              sx={{
-                letterSpacing: "-0.5px",
-                textShadow: "0 2px 4px rgba(0,0,0,0.1)",
-              }}
-            >
-              {vendorData?.name || "Your Business"}
-            </Typography>
-            {vendorData?.tagline && (
-              <Typography
-                variant="body2"
-                sx={{
-                  opacity: 0.9,
-                  mt: 0.5,
-                  fontWeight: 400,
-                }}
-              >
-                {vendorData?.tagline || "Manage your store efficiently"}
-              </Typography>
-            )}
+        {vendorData?.logo ? (
+          <Box
+            sx={{
+              width: 42,
+              height: 42,
+              borderRadius: 2,
+              overflow: "hidden",
+              flexShrink: 0,
+              border: `1px solid ${theme.palette.divider}`,
+            }}
+          >
+            <img
+              src={vendorData.logo}
+              alt={vendorData.name}
+              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            />
           </Box>
+        ) : (
+          <Avatar
+            variant="rounded"
+            sx={{
+              width: 42,
+              height: 42,
+              borderRadius: 2,
+              bgcolor: "primary.main",
+              color: "#fff",
+              flexShrink: 0,
+            }}
+          >
+            <StoreIcon fontSize="small" />
+          </Avatar>
+        )}
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography
+            variant="subtitle1"
+            fontWeight={700}
+            noWrap
+            sx={{ lineHeight: 1.2 }}
+          >
+            {vendorData?.name || "POS Master"}
+          </Typography>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            noWrap
+            sx={{ display: "block", mt: 0.25 }}
+          >
+            {vendorData?.currency || "MMK"} · {vendorData?.city || "Retail POS"}
+          </Typography>
         </Box>
       </Box>
 
-      <Box sx={{ flex: 1, overflow: "auto", px: 1 }}>
-        <List sx={{ pl: 1 }}>
+      <Box sx={{ flex: 1, overflow: "auto", px: 1.5, py: 2 }}>
+        <Typography
+          variant="overline"
+          sx={{
+            px: 1.5,
+            mb: 1,
+            display: "block",
+            color: "text.secondary",
+            fontWeight: 700,
+            letterSpacing: "0.08em",
+            fontSize: "0.68rem",
+          }}
+        >
+          Operations
+        </Typography>
+        <List disablePadding>
           {menuItems.map((item) => {
             const isActive = isActiveRoute(item.path);
             return (
@@ -280,25 +229,28 @@ const Layout = () => {
                   }}
                   sx={{
                     borderRadius: 2,
-                    minHeight: 48,
+                    minHeight: 44,
+                    px: 1.5,
                     backgroundColor: isActive
-                      ? alpha(theme.palette.primary.main, 0.12)
+                      ? alpha(theme.palette.primary.main, 0.1)
                       : "transparent",
-                    borderLeft: isActive
-                      ? `3px solid ${theme.palette.primary.main}`
-                      : "3px solid transparent",
+                    color: isActive
+                      ? theme.palette.primary.main
+                      : theme.palette.text.secondary,
                     "&:hover": {
                       backgroundColor: isActive
-                        ? alpha(theme.palette.primary.main, 0.16)
-                        : alpha(theme.palette.action.hover, 0.04),
+                        ? alpha(theme.palette.primary.main, 0.14)
+                        : alpha(theme.palette.text.primary, 0.04),
+                      color: isActive
+                        ? theme.palette.primary.main
+                        : theme.palette.text.primary,
                     },
-                    transition: "all 0.2s ease-in-out",
                   }}
                 >
                   <ListItemIcon
                     sx={{
-                      color: isActive ? theme.palette.primary.main : item.color,
-                      minWidth: 40,
+                      color: "inherit",
+                      minWidth: 36,
                     }}
                   >
                     {item.icon}
@@ -306,19 +258,11 @@ const Layout = () => {
                   <ListItemText
                     primary={item.text}
                     primaryTypographyProps={{
-                      fontWeight: isActive ? 600 : 500,
-                      color: isActive ? theme.palette.primary.main : "inherit",
+                      fontSize: "0.9rem",
+                      fontWeight: isActive ? 700 : 500,
+                      color: isActive ? "primary.main" : "text.primary",
                     }}
                   />
-                  {item.badge && (
-                    <Chip
-                      label={item.badge}
-                      size="small"
-                      color="success"
-                      variant="outlined"
-                      sx={{ fontSize: "0.75rem", height: 20 }}
-                    />
-                  )}
                 </ListItemButton>
               </ListItem>
             );
@@ -327,27 +271,73 @@ const Layout = () => {
       </Box>
 
       <Divider />
-      <Box sx={{ p: 2 }}>
+      <Box sx={{ p: 1.5 }}>
         <ListItemButton
-          onClick={() => navigate("/profile")}
+          onClick={() => {
+            navigate("/profile");
+            setMobileOpen(false);
+          }}
           sx={{
             borderRadius: 2,
+            minHeight: 44,
+            px: 1.5,
             backgroundColor: isActiveRoute("/profile")
-              ? alpha(theme.palette.primary.main, 0.12)
+              ? alpha(theme.palette.primary.main, 0.1)
               : "transparent",
           }}
         >
-          <ListItemIcon>
-            <SettingsIcon />
+          <ListItemIcon
+            sx={{
+              minWidth: 36,
+              color: isActiveRoute("/profile")
+                ? theme.palette.primary.main
+                : theme.palette.text.secondary,
+            }}
+          >
+            <SettingsIcon fontSize="small" />
           </ListItemIcon>
-          <ListItemText primary="Settings" />
+          <ListItemText
+            primary="Store & Staff Settings"
+            primaryTypographyProps={{
+              fontSize: "0.88rem",
+              fontWeight: isActiveRoute("/profile") ? 700 : 500,
+              color: isActiveRoute("/profile") ? "primary.main" : "text.primary",
+            }}
+          />
         </ListItemButton>
       </Box>
     </Box>
   );
 
   return (
-    <Box sx={{ display: "flex", minHeight: "100vh" }}>
+    <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: "background.default" }}>
+      <CustomSnackbar
+        open={Boolean(error)}
+        severity="error"
+        message={error || ""}
+        onClose={() => setError(null)}
+      />
+      <CustomSnackbar
+        open={snackbar.open}
+        severity={snackbar.severity}
+        message={snackbar.message}
+        onClose={() => setSnackbar((prev) => ({ ...prev, open: false }))}
+      />
+      <VendorCreateDialog
+        open={vendorDialogOpen}
+        onClose={() => setVendorDialogOpen(false)}
+        canManageVendor={canManageVendor}
+        vendorDetails={vendorData}
+        mutate={vendorRefresh}
+        setSnackbar={setSnackbar}
+      />
+      <BarcodeScannerDialog
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onProductFound={handleScannedProduct}
+        title="Quick Product Barcode Lookup"
+      />
+
       <AppBar
         position="fixed"
         elevation={0}
@@ -355,12 +345,12 @@ const Layout = () => {
           width: { sm: `calc(100% - ${drawerWidth}px)` },
           ml: { sm: `${drawerWidth}px` },
           color: theme.palette.text.primary,
-          background: theme.palette.background.paper,
+          bgcolor: alpha(theme.palette.background.paper, 0.92),
           backdropFilter: "blur(8px)",
         }}
       >
-        <Toolbar sx={{ justifyContent: "space-between" }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+        <Toolbar sx={{ justifyContent: "space-between", minHeight: { xs: 64, sm: 68 } }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 0 }}>
             <IconButton
               color="inherit"
               aria-label="open drawer"
@@ -370,15 +360,15 @@ const Layout = () => {
             >
               <MenuIcon />
             </IconButton>
-            <Box>
-              <Typography variant="h6" fontWeight="600">
-                Welcome back, {user?.username || "User"}!
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="subtitle1" fontWeight={700} noWrap>
+                Welcome, {user?.first_name || user?.username || "Operator"}
               </Typography>
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" color="text.secondary" noWrap>
                 {new Date().toLocaleDateString("en-US", {
-                  weekday: "long",
+                  weekday: "short",
                   year: "numeric",
-                  month: "long",
+                  month: "short",
                   day: "numeric",
                 })}
               </Typography>
@@ -386,12 +376,44 @@ const Layout = () => {
           </Box>
 
           <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-            {/* Quick Actions */}
+            <Tooltip title="Scan Barcode / SKU">
+              <Button
+                variant="outlined"
+                size="small"
+                startIcon={<ScannerIcon />}
+                onClick={() => setScannerOpen(true)}
+                sx={{
+                  display: { xs: "none", md: "inline-flex" },
+                  borderColor: "divider",
+                  color: "text.primary",
+                }}
+              >
+                Scan
+              </Button>
+            </Tooltip>
+            <Tooltip title="Scan Barcode">
+              <IconButton
+                onClick={() => setScannerOpen(true)}
+                sx={{ display: { xs: "inline-flex", md: "none" } }}
+              >
+                <ScannerIcon />
+              </IconButton>
+            </Tooltip>
+
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<PosIcon />}
+              onClick={() => navigate("/sales/create")}
+              sx={{ display: { xs: "none", sm: "inline-flex" } }}
+            >
+              POS Checkout
+            </Button>
+
             <Tooltip title="Toggle Theme">
               <ThemeToggleButton />
             </Tooltip>
 
-            {/* Notifications */}
             <Tooltip title="Notifications">
               <IconButton onClick={handleNotificationOpen}>
                 <Badge badgeContent={unreadCount} color="error" max={99}>
@@ -400,56 +422,45 @@ const Layout = () => {
               </IconButton>
             </Tooltip>
 
-            {/* User Menu */}
-            <IconButton
-              onClick={handleMenuOpen}
-              sx={{
-                border: `2px solid ${alpha(theme.palette.primary.main, 0.2)}`,
-                "&:hover": {
-                  backgroundColor: alpha(theme.palette.primary.main, 0.08),
-                },
-              }}
-            >
+            <IconButton onClick={handleMenuOpen} sx={{ p: 0.5 }}>
               <Avatar
                 sx={{
-                  width: 36,
-                  height: 36,
-                  backgroundColor: theme.palette.primary.main,
-                  fontSize: "1rem",
-                  fontWeight: 600,
+                  width: 34,
+                  height: 34,
+                  bgcolor: "primary.main",
+                  fontSize: "0.88rem",
+                  fontWeight: 700,
                 }}
               >
-                {user?.name?.charAt(0)?.toUpperCase() ||
-                  user?.email?.charAt(0)?.toUpperCase() ||
-                  "U"}
+                {(user?.first_name || user?.username || user?.email || "U")
+                  .charAt(0)
+                  .toUpperCase()}
               </Avatar>
             </IconButton>
           </Box>
         </Toolbar>
       </AppBar>
 
-      {/* Notification Menu Component */}
       <NotificationMenu
         anchorEl={notificationAnchor}
         onClose={handleNotificationClose}
         mutateStats={statsMutate}
       />
 
-      {/* User Menu */}
       <Menu
         anchorEl={anchorEl}
         open={Boolean(anchorEl)}
         onClose={handleMenuClose}
-        PaperProps={{
-          sx: { width: 200 },
-        }}
+        PaperProps={{ sx: { width: 220 } }}
       >
-        <Box sx={{ p: 2, borderBottom: `1px solid ${theme.palette.divider}` }}>
-          <Typography variant="body2" fontWeight="600">
-            {user?.name || user?.email}
+        <Box sx={{ px: 2, py: 1.5, borderBottom: `1px solid ${theme.palette.divider}` }}>
+          <Typography variant="body2" fontWeight={700} noWrap>
+            {user?.first_name
+              ? `${user.first_name} ${user.last_name || ""}`.trim()
+              : user?.email}
           </Typography>
-          <Typography variant="caption" color="text.secondary">
-            Store Manager
+          <Typography variant="caption" color="text.secondary" sx={{ textTransform: "capitalize" }}>
+            {user?.role || "Store Manager"}
           </Typography>
         </Box>
         <MenuItem
@@ -461,7 +472,7 @@ const Layout = () => {
           <ListItemIcon>
             <AccountCircle fontSize="small" />
           </ListItemIcon>
-          Profile Settings
+          Profile & Store Settings
         </MenuItem>
         <Divider />
         <MenuItem onClick={handleLogout} sx={{ color: "error.main" }}>
@@ -472,11 +483,7 @@ const Layout = () => {
         </MenuItem>
       </Menu>
 
-      {/* Navigation Drawer */}
-      <Box
-        component="nav"
-        sx={{ width: { sm: drawerWidth }, flexShrink: { sm: 0 } }}
-      >
+      <Box component="nav" sx={{ width: { sm: drawerWidth }, flexShrink: { sm: 0 } }}>
         <Drawer
           variant="temporary"
           open={mobileOpen}
@@ -487,8 +494,6 @@ const Layout = () => {
             "& .MuiDrawer-paper": {
               boxSizing: "border-box",
               width: drawerWidth,
-              border: "none",
-              boxShadow: theme.shadows[8],
             },
           }}
         >
@@ -501,8 +506,6 @@ const Layout = () => {
             "& .MuiDrawer-paper": {
               boxSizing: "border-box",
               width: drawerWidth,
-              border: "none",
-              borderRight: `1px solid ${theme.palette.divider}`,
             },
           }}
           open
@@ -511,18 +514,17 @@ const Layout = () => {
         </Drawer>
       </Box>
 
-      {/* Main Content */}
       <Box
         component="main"
         sx={{
           flexGrow: 1,
-          width: `calc(100vw - ${drawerWidth + 19}px)`,
+          minWidth: 0,
           minHeight: "100vh",
-          backgroundColor: theme.palette.background.default,
+          bgcolor: "background.default",
         }}
       >
-        <Toolbar />
-        <Box sx={{ p: 3 }}>
+        <Toolbar sx={{ minHeight: { xs: 64, sm: 68 } }} />
+        <Box sx={{ p: { xs: 2, sm: 3 }, maxWidth: 1600, mx: "auto" }}>
           <Outlet />
         </Box>
       </Box>

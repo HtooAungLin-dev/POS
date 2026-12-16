@@ -1,4 +1,3 @@
-// Sales/components/PaymentModal.js
 import React from "react";
 import {
   Dialog,
@@ -22,8 +21,11 @@ import {
   InputAdornment,
   Fade,
   Slide,
+  alpha,
+  useTheme,
 } from "@mui/material";
 import { Payment, Close } from "@mui/icons-material";
+import { formatCurrency } from "../../utils/utilitys";
 
 const Transition = React.forwardRef(function Transition(props, ref) {
   return <Slide direction="up" ref={ref} {...props} />;
@@ -39,6 +41,9 @@ const PaymentModal = ({
   onCustomAmountChange,
   onSubmit,
 }) => {
+  const theme = useTheme();
+  const balanceDue = parseFloat(selectedSale?.balance_due || 0);
+
   return (
     <Dialog
       open={open}
@@ -46,88 +51,63 @@ const PaymentModal = ({
       TransitionComponent={Transition}
       maxWidth="sm"
       fullWidth
-      PaperProps={{
-        sx: {
-          borderRadius: 4,
-          boxShadow: "0 24px 48px rgba(0,0,0,0.15)",
-        },
-      }}
     >
       <DialogTitle
         sx={{
           p: 3,
-          pb: 1,
+          pb: 1.5,
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
         }}
       >
-        <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-          <Avatar
-            sx={{
-              bgcolor: "success.main",
-              width: 40,
-              height: 40,
-            }}
-          >
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.75 }}>
+          <Avatar sx={{ bgcolor: "success.main", width: 40, height: 40 }}>
             <Payment />
           </Avatar>
           <Box>
-            <Typography variant="h6" fontWeight="700">
+            <Typography variant="h6" fontWeight={700}>
               Record Payment
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              {selectedSale?.sale_number} - {selectedSale?.customer_name}
+              {selectedSale?.sale_number} ·{" "}
+              {selectedSale?.customer_name || "Walk-in Customer"}
             </Typography>
           </Box>
         </Box>
-        <IconButton
-          onClick={onClose}
-          sx={{
-            bgcolor: "rgba(0,0,0,0.04)",
-            "&:hover": { bgcolor: "rgba(0,0,0,0.08)" },
-          }}
-        >
-          <Close />
+        <IconButton onClick={onClose} size="small">
+          <Close fontSize="small" />
         </IconButton>
       </DialogTitle>
 
       <DialogContent sx={{ p: 3 }}>
-        <Stack spacing={3}>
-          {/* Balance Due Display */}
+        <Stack spacing={2.5}>
           <Paper
             elevation={0}
             sx={{
-              p: 3,
-              bgcolor: "rgba(25, 118, 210, 0.05)",
-              borderRadius: 3,
-              border: "1px solid rgba(25, 118, 210, 0.2)",
+              p: 2.5,
+              bgcolor: alpha(theme.palette.primary.main, 0.06),
+              borderRadius: 2,
+              border: `1px solid ${alpha(theme.palette.primary.main, 0.2)}`,
             }}
           >
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
               Outstanding Balance
             </Typography>
-            <Typography variant="h4" fontWeight="700" color="primary.main">
-              ₹
-              {parseFloat(selectedSale?.balance_due || 0).toLocaleString(
-                "en-IN",
-                {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                }
-              )}
+            <Typography
+              variant="h4"
+              fontWeight={800}
+              color="primary.main"
+              sx={{ fontVariantNumeric: "tabular-nums" }}
+            >
+              {formatCurrency(balanceDue)}
             </Typography>
           </Paper>
 
-          {/* Payment Options */}
           <FormControl component="fieldset">
             <FormLabel
               component="legend"
-              sx={{
-                fontWeight: 600,
-                color: "text.primary",
-                mb: 2,
-              }}
+              sx={{ fontWeight: 700, color: "text.primary", mb: 1.5 }}
             >
               Choose Payment Amount
             </FormLabel>
@@ -140,61 +120,60 @@ const PaymentModal = ({
                 control={<Radio />}
                 label={
                   <Box>
-                    <Typography variant="body1" fontWeight="600">
-                      Pay Full Amount
+                    <Typography variant="body1" fontWeight={600}>
+                      Pay Full Balance
                     </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      ₹
-                      {parseFloat(
-                        selectedSale?.balance_due || 0
-                      ).toLocaleString("en-IN", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                      sx={{ fontVariantNumeric: "tabular-nums" }}
+                    >
+                      {formatCurrency(balanceDue)}
                     </Typography>
                   </Box>
                 }
                 sx={{
-                  p: 2,
+                  p: 1.75,
                   m: 0,
-                  border: "1px solid rgba(0,0,0,0.1)",
+                  border: `1px solid ${
+                    paymentOption === "full"
+                      ? theme.palette.primary.main
+                      : theme.palette.divider
+                  }`,
+                  bgcolor:
+                    paymentOption === "full"
+                      ? alpha(theme.palette.primary.main, 0.05)
+                      : "transparent",
                   borderRadius: 2,
-                  mb: 1,
-                  "&:hover": {
-                    bgcolor: "rgba(0,0,0,0.02)",
-                  },
-                  ...(paymentOption === "full" && {
-                    bgcolor: "rgba(25, 118, 210, 0.05)",
-                    borderColor: "primary.main",
-                  }),
+                  mb: 1.25,
                 }}
               />
               <FormControlLabel
                 value="partial"
                 control={<Radio />}
                 label={
-                  <Typography variant="body1" fontWeight="600">
+                  <Typography variant="body1" fontWeight={600}>
                     Pay Custom Amount
                   </Typography>
                 }
                 sx={{
-                  p: 2,
+                  p: 1.75,
                   m: 0,
-                  border: "1px solid rgba(0,0,0,0.1)",
+                  border: `1px solid ${
+                    paymentOption === "partial"
+                      ? theme.palette.primary.main
+                      : theme.palette.divider
+                  }`,
+                  bgcolor:
+                    paymentOption === "partial"
+                      ? alpha(theme.palette.primary.main, 0.05)
+                      : "transparent",
                   borderRadius: 2,
-                  "&:hover": {
-                    bgcolor: "rgba(0,0,0,0.02)",
-                  },
-                  ...(paymentOption === "partial" && {
-                    bgcolor: "rgba(25, 118, 210, 0.05)",
-                    borderColor: "primary.main",
-                  }),
                 }}
               />
             </RadioGroup>
           </FormControl>
 
-          {/* Custom Amount Input */}
           {paymentOption === "partial" && (
             <Fade in>
               <FormControl fullWidth>
@@ -203,36 +182,23 @@ const PaymentModal = ({
                   id="custom-amount"
                   value={customAmount}
                   onChange={(e) => onCustomAmountChange(e.target.value)}
-                  startAdornment={
-                    <InputAdornment position="start">₹</InputAdornment>
+                  endAdornment={
+                    <InputAdornment position="end">MMK</InputAdornment>
                   }
                   label="Custom Amount"
                   type="number"
                   inputProps={{
-                    min: 0.01,
-                    max: selectedSale?.balance_due,
-                    step: 0.01,
-                  }}
-                  sx={{
-                    borderRadius: 2,
-                    "& .MuiOutlinedInput-notchedOutline": {
-                      borderColor: "rgba(0,0,0,0.1)",
-                    },
+                    min: 1,
+                    max: balanceDue,
+                    step: 100,
                   }}
                 />
                 <Typography
                   variant="caption"
                   color="text.secondary"
-                  sx={{ mt: 1, ml: 1 }}
+                  sx={{ mt: 0.75, ml: 0.5 }}
                 >
-                  Maximum: ₹
-                  {parseFloat(selectedSale?.balance_due || 0).toLocaleString(
-                    "en-IN",
-                    {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    }
-                  )}
+                  Maximum: {formatCurrency(balanceDue)}
                 </Typography>
               </FormControl>
             </Fade>
@@ -240,31 +206,11 @@ const PaymentModal = ({
         </Stack>
       </DialogContent>
 
-      <DialogActions sx={{ p: 3, pt: 0 }}>
-        <Button
-          onClick={onClose}
-          variant="outlined"
-          sx={{
-            borderRadius: 2,
-            textTransform: "none",
-            px: 3,
-            fontWeight: 600,
-          }}
-        >
+      <DialogActions sx={{ px: 3, pb: 3 }}>
+        <Button onClick={onClose} variant="outlined" color="inherit">
           Cancel
         </Button>
-        <Button
-          onClick={onSubmit}
-          variant="contained"
-          startIcon={<Payment />}
-          sx={{
-            borderRadius: 2,
-            textTransform: "none",
-            px: 3,
-            fontWeight: 600,
-            minWidth: 140,
-          }}
-        >
+        <Button onClick={onSubmit} variant="contained" startIcon={<Payment />}>
           Record Payment
         </Button>
       </DialogActions>

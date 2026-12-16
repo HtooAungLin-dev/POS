@@ -5,6 +5,16 @@ from .models import Sale, SaleItem
 from apps.inventory.models import StockMovement
 from apps.inventory.serializers import ProductListSerializer
 from apps.customers.serializers import CustomerSerializer
+from apps.customers.models import Customer
+
+
+class WalkInCustomerField(serializers.PrimaryKeyRelatedField):
+    """Accept the POS sentinel values for a sale without a named customer."""
+
+    def to_internal_value(self, data):
+        if data in (0, '0', 'walkin', 'walk-in', None, ''):
+            return None
+        return super().to_internal_value(data)
 
 class SaleItemSerializer(serializers.ModelSerializer):
     product_name = serializers.CharField(read_only=True)
@@ -25,6 +35,7 @@ class SaleItemSerializer(serializers.ModelSerializer):
 
 class SaleSerializer(serializers.ModelSerializer):
     items = SaleItemSerializer(many=True, read_only=True)
+    customer = WalkInCustomerField(queryset=Customer.objects.all(), required=False, allow_null=True)
     customer_details = CustomerSerializer(source='customer', read_only=True)
     salesperson_name = serializers.CharField(source='salesperson.get_full_name', read_only=True)
     balance_due = serializers.DecimalField(
@@ -37,8 +48,8 @@ class SaleSerializer(serializers.ModelSerializer):
         model = Sale
         fields = [
             'id', 'sale_number', 'customer_details',
-            'sale_date', 'due_date', 'items', 'subtotal',
-            'tax_amount', 'discount_amount', 'total_amount',
+            'customer', 'sale_date', 'due_date', 'items', 'subtotal',
+            'tax_amount', 'discount_amount', 'extra_discount', 'total_amount',
             'paid_amount', 'balance_due', 'payment_status',
             'payment_method', 'notes', 'salesperson', 
             'salesperson_name', 'created_at', 'updated_at'
@@ -50,14 +61,49 @@ class SaleSerializer(serializers.ModelSerializer):
 
 class CreateSaleSerializer(serializers.ModelSerializer):
     items = SaleItemSerializer(many=True)
+    customer = WalkInCustomerField(queryset=Customer.objects.all(), required=False, allow_null=True)
+    paid_amount = serializers.DecimalField(max_digits=12, decimal_places=2, required=False, min_value=Decimal('0'))
+    extra_discount = serializers.DecimalField(max_digits=12, decimal_places=2, required=False, min_value=Decimal('0'))
+    amount_tendered = serializers.DecimalField(
+        max_digits=12, decimal_places=2, required=False, min_value=Decimal('0'), write_only=True
+    )
     
     class Meta:
         model = Sale
-        fields = ['customer', 'payment_method', 'notes', 'items', 'due_date']
+        fields = [
+            'customer', 'payment_method', 'notes', 'items', 'due_date',
+            'extra_discount', 'paid_amount', 'amount_tendered',
+        ]
+
+    def validate(self, attrs):
+        items = attrs.get('items', [])
+        extra_discount = attrs.get('extra_discount', Decimal('0'))
+        paid_amount = attrs.get('paid_amount', Decimal('0'))
+
+        if items:
+            gross_total = Decimal('0')
+            for item in items:
+                subtotal = Decimal(item['quantity']) * item['unit_price']
+                line_discount = (subtotal * item.get('discount_percent', Decimal('0')) / Decimal('100'))
+                taxable = subtotal - line_discount
+                tax = taxable * item.get('tax_rate', Decimal('0')) / Decimal('100')
+                gross_total += (taxable + tax).quantize(Decimal('0.01'))
+
+            if extra_discount > gross_total:
+                raise serializers.ValidationError({
+                    'extra_discount': 'Extra discount cannot exceed the sale total.'
+                })
+
+            if paid_amount > gross_total - extra_discount:
+                raise serializers.ValidationError({
+                    'paid_amount': 'Paid amount cannot exceed the sale total.'
+                })
+        return attrs
     
     @transaction.atomic
     def create(self, validated_data):
         items_data = validated_data.pop('items')
+        validated_data.pop('amount_tendered', None)
         validated_data['salesperson'] = self.context['request'].user
         sale = Sale.objects.create(**validated_data)
         
@@ -100,6 +146,9 @@ class CreateSaleSerializer(serializers.ModelSerializer):
             )
         
         items_data = validated_data.pop('items', None)
+        # Payments are recorded through the add_payment endpoint, not sale edits.
+        validated_data.pop('paid_amount', None)
+        validated_data.pop('amount_tendered', None)
         
         # Update sale basic fields
         for attr, value in validated_data.items():

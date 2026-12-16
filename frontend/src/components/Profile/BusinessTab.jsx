@@ -24,21 +24,21 @@ function BusinessTab({ vendorDetails, onUpdate, canManageVendor, loading }) {
   const [vendorForm, setVendorForm] = useState({
     name: "",
     tagline: "",
-    business_type: "",
+    business_type: "retail",
     contact_person: "",
     email: "",
     phone: "",
     address: "",
-    city: "",
-    state: "",
+    city: "Yangon",
+    state: "Yangon Region",
     postal_code: "",
-    country: "India",
+    country: "Myanmar",
     gstin: "",
     pan_number: "",
-    payment_terms: "Net 30",
+    payment_terms: "Due on Receipt",
     credit_limit: "0",
-    currency: "INR",
-    tax_rate: "18.0",
+    currency: "MMK",
+    tax_rate: "5.0",
     website: "",
     logo: null,
   });
@@ -46,7 +46,6 @@ function BusinessTab({ vendorDetails, onUpdate, canManageVendor, loading }) {
   const [logoPreview, setLogoPreview] = useState(null);
   const theme = useTheme();
 
-  // Check if we're in creation mode (no vendor exists)
   const isCreationMode = !vendorDetails?.id;
 
   useEffect(() => {
@@ -55,7 +54,6 @@ function BusinessTab({ vendorDetails, onUpdate, canManageVendor, loading }) {
       setLogoPreview(vendorDetails.logo || null);
       setIsEditing(false);
     } else {
-      // Creation mode - enable editing by default
       setIsEditing(true);
     }
   }, [vendorDetails]);
@@ -70,36 +68,33 @@ function BusinessTab({ vendorDetails, onUpdate, canManageVendor, loading }) {
 
   const handleSave = async () => {
     await onUpdate(vendorForm);
-    // Don't set isEditing to false here - let parent component handle dialog close
   };
 
   const handleCancel = () => {
     if (isCreationMode) {
-      // Reset to initial empty state for creation
       setVendorForm({
         name: "",
         tagline: "",
-        business_type: "",
+        business_type: "retail",
         contact_person: "",
         email: "",
         phone: "",
         address: "",
-        city: "",
-        state: "",
+        city: "Yangon",
+        state: "Yangon Region",
         postal_code: "",
-        country: "India",
+        country: "Myanmar",
         gstin: "",
         pan_number: "",
-        payment_terms: "Net 30",
+        payment_terms: "Due on Receipt",
         credit_limit: "0",
-        currency: "INR",
-        tax_rate: "18.0",
+        currency: "MMK",
+        tax_rate: "5.0",
         website: "",
         logo: null,
       });
       setLogoPreview(null);
     } else {
-      // Reset to original vendor details for editing
       setVendorForm(vendorDetails);
       setLogoPreview(vendorDetails.logo || null);
       setIsEditing(false);
@@ -108,51 +103,49 @@ function BusinessTab({ vendorDetails, onUpdate, canManageVendor, loading }) {
 
   if (!canManageVendor && !isCreationMode) {
     return (
-      <Alert severity="warning" sx={{ borderRadius: 3 }}>
+      <Alert severity="warning">
         You don't have permission to manage business details.
       </Alert>
     );
   }
 
   return (
-    <Card elevation={isCreationMode ? 0 : undefined}>
-      <CardContent sx={{ p: 4 }}>
-        {/* Header Section */}
+    <Card elevation={0}>
+      <CardContent sx={{ p: { xs: 2.5, md: 3.5 } }}>
         <Box
           sx={{
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
-            mb: 4,
+            flexWrap: "wrap",
+            gap: 2,
+            mb: 3.5,
           }}
         >
           <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-            {/* Business Logo */}
             <Avatar
               src={logoPreview}
               alt="Business Logo"
               sx={{
-                width: 64,
-                height: 64,
+                width: 60,
+                height: 60,
                 borderRadius: 2,
-                border: `2px solid ${alpha(theme.palette.primary.main, 0.3)}`,
-                backgroundColor: alpha(theme.palette.primary.main, 0.05),
-                objectFit: "cover",
+                border: `1px solid ${theme.palette.divider}`,
+                backgroundColor: alpha(theme.palette.primary.main, 0.08),
               }}
             />
             <Box>
-              <Typography variant="h5" fontWeight="bold" gutterBottom>
+              <Typography variant="h5" fontWeight={700}>
                 {isCreationMode ? "Create Your Business" : "Business Information"}
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                {isCreationMode 
-                  ? "Set up your business profile to get started"
-                  : "Manage your business details and settings"}
+                {isCreationMode
+                  ? "Set up your Myanmar store profile for MMK receipts and invoices"
+                  : "Manage your store details, MMK currency, and tax configuration"}
               </Typography>
             </Box>
           </Box>
 
-          {/* Action Buttons - Only show for existing vendors */}
           {!isCreationMode && (
             <>
               {!isEditing ? (
@@ -160,7 +153,6 @@ function BusinessTab({ vendorDetails, onUpdate, canManageVendor, loading }) {
                   variant="contained"
                   startIcon={<Edit />}
                   onClick={() => setIsEditing(true)}
-                  sx={{ borderRadius: 3 }}
                 >
                   Edit Business
                 </Button>
@@ -170,7 +162,6 @@ function BusinessTab({ vendorDetails, onUpdate, canManageVendor, loading }) {
                     variant="outlined"
                     startIcon={<Cancel />}
                     onClick={handleCancel}
-                    sx={{ borderRadius: 3 }}
                   >
                     Cancel
                   </Button>
@@ -179,7 +170,6 @@ function BusinessTab({ vendorDetails, onUpdate, canManageVendor, loading }) {
                     startIcon={<Save />}
                     onClick={handleSave}
                     disabled={loading}
-                    sx={{ borderRadius: 3 }}
                   >
                     Save Changes
                   </Button>
@@ -189,14 +179,12 @@ function BusinessTab({ vendorDetails, onUpdate, canManageVendor, loading }) {
           )}
         </Box>
 
-        {/* Logo Upload (only in edit mode or creation mode) */}
         {(isEditing || isCreationMode) && (
           <Box sx={{ mb: 3 }}>
             <Button
               variant="outlined"
               component="label"
               startIcon={<Upload />}
-              sx={{ borderRadius: 3 }}
             >
               {logoPreview ? "Change Logo" : "Upload Logo"}
               <input
@@ -206,25 +194,10 @@ function BusinessTab({ vendorDetails, onUpdate, canManageVendor, loading }) {
                 onChange={handleLogoChange}
               />
             </Button>
-            {logoPreview && (
-              <Box sx={{ mt: 2 }}>
-                <Avatar
-                  src={logoPreview}
-                  alt="Logo Preview"
-                  sx={{
-                    width: 80,
-                    height: 80,
-                    borderRadius: 2,
-                    objectFit: "cover",
-                  }}
-                />
-              </Box>
-            )}
           </Box>
         )}
 
-        {/* Form Fields */}
-        <Grid container spacing={3}>
+        <Grid container spacing={2.5}>
           <Grid size={{ xs: 12, md: 6 }}>
             <TextField
               fullWidth
@@ -236,11 +209,6 @@ function BusinessTab({ vendorDetails, onUpdate, canManageVendor, loading }) {
               }
               disabled={!isEditing && !isCreationMode}
               variant={isEditing || isCreationMode ? "outlined" : "filled"}
-              sx={{
-                "& .MuiFilledInput-root": {
-                  backgroundColor: alpha(theme.palette.primary.main, 0.05),
-                },
-              }}
             />
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
@@ -251,24 +219,20 @@ function BusinessTab({ vendorDetails, onUpdate, canManageVendor, loading }) {
             >
               <InputLabel>Business Type</InputLabel>
               <Select
-                value={vendorForm.business_type || ""}
+                label="Business Type"
+                value={vendorForm.business_type || "retail"}
                 onChange={(e) =>
                   setVendorForm({
                     ...vendorForm,
                     business_type: e.target.value,
                   })
                 }
-                sx={{
-                  "& .MuiFilledInput-root": {
-                    backgroundColor: alpha(theme.palette.primary.main, 0.05),
-                  },
-                }}
               >
-                <MenuItem value="retail">🏪 Retail Store</MenuItem>
-                <MenuItem value="restaurant">🍽️ Restaurant</MenuItem>
-                <MenuItem value="service">🔧 Service Provider</MenuItem>
-                <MenuItem value="wholesale">📦 Wholesale</MenuItem>
-                <MenuItem value="other">🏢 Other</MenuItem>
+                <MenuItem value="retail">Retail Store</MenuItem>
+                <MenuItem value="restaurant">Restaurant / Cafe</MenuItem>
+                <MenuItem value="service">Service Provider</MenuItem>
+                <MenuItem value="wholesale">Wholesale</MenuItem>
+                <MenuItem value="other">Other</MenuItem>
               </Select>
             </FormControl>
           </Grid>
@@ -282,11 +246,6 @@ function BusinessTab({ vendorDetails, onUpdate, canManageVendor, loading }) {
               }
               disabled={!isEditing && !isCreationMode}
               variant={isEditing || isCreationMode ? "outlined" : "filled"}
-              sx={{
-                "& .MuiFilledInput-root": {
-                  backgroundColor: alpha(theme.palette.primary.main, 0.05),
-                },
-              }}
             />
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
@@ -301,11 +260,6 @@ function BusinessTab({ vendorDetails, onUpdate, canManageVendor, loading }) {
               }
               disabled={!isEditing && !isCreationMode}
               variant={isEditing || isCreationMode ? "outlined" : "filled"}
-              sx={{
-                "& .MuiFilledInput-root": {
-                  backgroundColor: alpha(theme.palette.primary.main, 0.05),
-                },
-              }}
             />
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
@@ -319,11 +273,6 @@ function BusinessTab({ vendorDetails, onUpdate, canManageVendor, loading }) {
               }
               disabled={!isEditing && !isCreationMode}
               variant={isEditing || isCreationMode ? "outlined" : "filled"}
-              sx={{
-                "& .MuiFilledInput-root": {
-                  backgroundColor: alpha(theme.palette.primary.main, 0.05),
-                },
-              }}
             />
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
@@ -336,11 +285,6 @@ function BusinessTab({ vendorDetails, onUpdate, canManageVendor, loading }) {
               }
               disabled={!isEditing && !isCreationMode}
               variant={isEditing || isCreationMode ? "outlined" : "filled"}
-              sx={{
-                "& .MuiFilledInput-root": {
-                  backgroundColor: alpha(theme.palette.primary.main, 0.05),
-                },
-              }}
             />
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
@@ -354,45 +298,30 @@ function BusinessTab({ vendorDetails, onUpdate, canManageVendor, loading }) {
               }
               disabled={!isEditing && !isCreationMode}
               variant={isEditing || isCreationMode ? "outlined" : "filled"}
-              sx={{
-                "& .MuiFilledInput-root": {
-                  backgroundColor: alpha(theme.palette.primary.main, 0.05),
-                },
-              }}
             />
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <TextField
               fullWidth
-              label="GST Number"
+              label="Tax ID / Commercial Registration"
               value={vendorForm.gstin || ""}
               onChange={(e) =>
                 setVendorForm({ ...vendorForm, gstin: e.target.value })
               }
               disabled={!isEditing && !isCreationMode}
               variant={isEditing || isCreationMode ? "outlined" : "filled"}
-              sx={{
-                "& .MuiFilledInput-root": {
-                  backgroundColor: alpha(theme.palette.primary.main, 0.05),
-                },
-              }}
             />
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <TextField
               fullWidth
-              label="PAN Number"
-              value={vendorForm.pan_number || ""}
+              label="Currency"
+              value={vendorForm.currency || "MMK"}
               onChange={(e) =>
-                setVendorForm({ ...vendorForm, pan_number: e.target.value })
+                setVendorForm({ ...vendorForm, currency: e.target.value })
               }
               disabled={!isEditing && !isCreationMode}
               variant={isEditing || isCreationMode ? "outlined" : "filled"}
-              sx={{
-                "& .MuiFilledInput-root": {
-                  backgroundColor: alpha(theme.palette.primary.main, 0.05),
-                },
-              }}
             />
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
@@ -405,17 +334,12 @@ function BusinessTab({ vendorDetails, onUpdate, canManageVendor, loading }) {
               }
               disabled={!isEditing && !isCreationMode}
               variant={isEditing || isCreationMode ? "outlined" : "filled"}
-              sx={{
-                "& .MuiFilledInput-root": {
-                  backgroundColor: alpha(theme.palette.primary.main, 0.05),
-                },
-              }}
             />
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <TextField
               fullWidth
-              label="Credit Limit"
+              label="Default Credit Limit"
               type="number"
               value={vendorForm.credit_limit || ""}
               onChange={(e) =>
@@ -424,21 +348,16 @@ function BusinessTab({ vendorDetails, onUpdate, canManageVendor, loading }) {
               disabled={!isEditing && !isCreationMode}
               variant={isEditing || isCreationMode ? "outlined" : "filled"}
               InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">₹</InputAdornment>
+                endAdornment: (
+                  <InputAdornment position="end">MMK</InputAdornment>
                 ),
-              }}
-              sx={{
-                "& .MuiFilledInput-root": {
-                  backgroundColor: alpha(theme.palette.primary.main, 0.05),
-                },
               }}
             />
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <TextField
               fullWidth
-              label="Tax Rate"
+              label="Commercial Tax Rate"
               type="number"
               value={vendorForm.tax_rate || ""}
               onChange={(e) =>
@@ -449,11 +368,6 @@ function BusinessTab({ vendorDetails, onUpdate, canManageVendor, loading }) {
               InputProps={{
                 endAdornment: <InputAdornment position="end">%</InputAdornment>,
               }}
-              sx={{
-                "& .MuiFilledInput-root": {
-                  backgroundColor: alpha(theme.palette.primary.main, 0.05),
-                },
-              }}
             />
           </Grid>
           <Grid size={{ xs: 12 }}>
@@ -461,7 +375,7 @@ function BusinessTab({ vendorDetails, onUpdate, canManageVendor, loading }) {
               fullWidth
               label="Business Address"
               multiline
-              rows={3}
+              rows={2}
               required
               value={vendorForm.address || ""}
               onChange={(e) =>
@@ -469,16 +383,10 @@ function BusinessTab({ vendorDetails, onUpdate, canManageVendor, loading }) {
               }
               disabled={!isEditing && !isCreationMode}
               variant={isEditing || isCreationMode ? "outlined" : "filled"}
-              sx={{
-                "& .MuiFilledInput-root": {
-                  backgroundColor: alpha(theme.palette.primary.main, 0.05),
-                },
-              }}
             />
           </Grid>
         </Grid>
 
-        {/* Save Button for Creation Mode */}
         {isCreationMode && (
           <Box sx={{ mt: 3, display: "flex", justifyContent: "flex-end" }}>
             <Button
@@ -486,8 +394,13 @@ function BusinessTab({ vendorDetails, onUpdate, canManageVendor, loading }) {
               size="large"
               startIcon={<Save />}
               onClick={handleSave}
-              disabled={loading || !vendorForm.name || !vendorForm.email || !vendorForm.phone || !vendorForm.address}
-              sx={{ borderRadius: 3, px: 4 }}
+              disabled={
+                loading ||
+                !vendorForm.name ||
+                !vendorForm.email ||
+                !vendorForm.phone ||
+                !vendorForm.address
+              }
             >
               Create Business
             </Button>

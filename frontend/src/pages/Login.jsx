@@ -1,4 +1,3 @@
-// frontend/src/pages/Login.jsx
 import React, { useState, useEffect } from "react";
 import {
   Box,
@@ -15,7 +14,7 @@ import {
   useTheme,
   useMediaQuery,
   Avatar,
-  Chip,
+  alpha,
 } from "@mui/material";
 import {
   Visibility,
@@ -23,9 +22,8 @@ import {
   Email,
   Lock,
   Store,
-  TrendingUp,
-  Security,
-  Speed,
+  QrCodeScanner,
+  ReceiptLong,
   Analytics,
   Inventory2,
 } from "@mui/icons-material";
@@ -35,11 +33,10 @@ import CustomSnackbar from "../components/CustomSnackbar";
 
 const Login = () => {
   const [formData, setFormData] = useState({
-    email: "",
-    password: "",
+    email: "admin@posmaster.com",
+    password: "admin123",
   });
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
   const [snackbarOpen, setSnackbarOpen] = useState(false);
 
@@ -49,17 +46,14 @@ const Login = () => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
 
-  // Get the redirect path from state or default to dashboard
   const from = location.state?.from?.pathname || "/";
 
   useEffect(() => {
-    // Trigger fade in animation
-    const timer = setTimeout(() => setIsVisible(true), 100);
+    const timer = setTimeout(() => setIsVisible(true), 80);
     return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
-    // Show snackbar when error appears
     if (error) {
       setSnackbarOpen(true);
     }
@@ -69,17 +63,13 @@ const Login = () => {
     setFormData((prev) => ({
       ...prev,
       [field]: e.target.value,
-    }));;
+    }));
   };
-  
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     e.stopPropagation();
-
-    if (!formData.email || !formData.password) {
-      return;
-    }
-
+    if (!formData.email || !formData.password) return;
     try {
       const result = await login(formData);
       if (result) {
@@ -87,12 +77,7 @@ const Login = () => {
       }
     } catch (err) {
       console.error("Login failed:", err);
-      // Error is handled by the AuthContext and displayed in snackbar
     }
-  };
-
-  const handleTogglePassword = () => {
-    setShowPassword(!showPassword);
   };
 
   const handleSnackbarClose = () => {
@@ -102,24 +87,24 @@ const Login = () => {
 
   const features = [
     {
-      icon: <Speed />,
-      title: "Fast Checkout",
-      desc: "Process sales in seconds",
+      icon: <QrCodeScanner fontSize="small" />,
+      title: "Barcode & Camera Scan",
+      desc: "Scan EAN-13, SKU, or USB wedge barcodes instantly.",
     },
     {
-      icon: <Inventory2 />,
-      title: "Inventory Control",
-      desc: "Track stock in real-time",
+      icon: <Inventory2 fontSize="small" />,
+      title: "Real-Time Stock Control",
+      desc: "Track low-stock alerts, adjustments, and movements.",
     },
     {
-      icon: <Analytics />,
-      title: "Sales Analytics",
-      desc: "Detailed reports & insights",
+      icon: <ReceiptLong fontSize="small" />,
+      title: "MMK Billing & Receipts",
+      desc: "80mm thermal receipts, A4 PDFs, and change calculator.",
     },
     {
-      icon: <Security />,
-      title: "Secure & Reliable",
-      desc: "Bank-level security",
+      icon: <Analytics fontSize="small" />,
+      title: "Daily Register Insights",
+      desc: "Monitor gross sales, margins, and payment methods.",
     },
   ];
 
@@ -127,30 +112,13 @@ const Login = () => {
     <Box
       sx={{
         minHeight: "100vh",
-        width: "100vw",
-        background: theme.palette.background.default,
+        width: "100%",
+        bgcolor: "background.default",
         display: "flex",
-        position: "relative",
-        overflow: "hidden",
+        alignItems: "center",
       }}
     >
-      {/* Background Pattern */}
-      <Box
-        sx={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.05'%3E%3Cpath d='m36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
-          opacity: 0.1,
-        }}
-      />
-
-      <Container
-        maxWidth="xl"
-        sx={{ display: "flex", alignItems: "center", py: 4 }}
-      >
+      <Container maxWidth="lg" sx={{ py: 4 }}>
         <Box
           sx={{
             display: "flex",
@@ -160,130 +128,90 @@ const Login = () => {
             flexDirection: isMobile ? "column" : "row",
           }}
         >
-          {/* Left Side - Branding & Features (Hidden on mobile) */}
           {!isMobile && (
-            <Fade in={isVisible} timeout={800}>
-              <Box sx={{ flex: 1, color: "white", maxWidth: 600 }}>
-                {/* Logo and Brand */}
+            <Fade in={isVisible} timeout={500}>
+              <Box sx={{ flex: 1, maxWidth: 560 }}>
                 <Box sx={{ display: "flex", alignItems: "center", mb: 4 }}>
                   <Avatar
+                    variant="rounded"
                     sx={{
-                      bgcolor: theme.palette.primary.main,
-                      color: "white",
+                      bgcolor: "primary.main",
+                      color: "#fff",
                       mr: 2,
-                      width: 56,
-                      height: 56,
+                      width: 52,
+                      height: 52,
+                      borderRadius: 2.5,
                     }}
                   >
-                    <Store fontSize="large" />
+                    <Store />
                   </Avatar>
                   <Box>
-                    <Typography
-                      variant="h3"
-                      sx={{ fontWeight: 700, mb: 0.5, color: "text.primary" }}
-                    >
+                    <Typography variant="h3" fontWeight={800} color="text.primary">
                       POS Master
                     </Typography>
-                    <Typography
-                      variant="h6"
-                      sx={{
-                        opacity: 0.9,
-                        fontWeight: 400,
-                        color: "text.secondary",
-                      }}
-                    >
-                      Point of Sale Solution
+                    <Typography variant="body2" color="text.secondary">
+                      Retail Point of Sale &amp; Inventory Terminal
                     </Typography>
                   </Box>
                 </Box>
 
-                {/* Value Proposition */}
                 <Typography
                   variant="h4"
-                  sx={{
-                    fontWeight: 600,
-                    mb: 2,
-                    lineHeight: 1.3,
-                    color: "text.primary",
-                  }}
+                  sx={{ fontWeight: 700, mb: 1.5, color: "text.primary" }}
                 >
-                  Streamline Your Business Operations
+                  Run your counter and stockroom from one workspace.
                 </Typography>
                 <Typography
-                  variant="h6"
-                  sx={{
-                    opacity: 0.9,
-                    mb: 4,
-                    fontWeight: 400,
-                    lineHeight: 1.4,
-                    color: "text.secondary",
-                  }}
+                  variant="body1"
+                  sx={{ mb: 4, color: "text.secondary" }}
                 >
-                  Complete POS solution designed for small and medium-scale
-                  vendors. Manage sales, inventory, customers, and reports all
-                  in one place.
+                  Built for Myanmar Kyat (MMK) retail checkout, barcode label printing,
+                  customer accounts, and live inventory valuation.
                 </Typography>
 
-                {/* Features Grid */}
                 <Box
                   sx={{
                     display: "grid",
                     gridTemplateColumns: "repeat(2, 1fr)",
-                    gap: 3,
-                    mb: 4,
+                    gap: 2.5,
                   }}
                 >
-                  {features.map((feature, index) => (
-                    <Fade
-                      in={isVisible}
-                      timeout={1000 + index * 200}
+                  {features.map((feature) => (
+                    <Box
                       key={feature.title}
+                      sx={{
+                        p: 2,
+                        borderRadius: 2.5,
+                        border: `1px solid ${theme.palette.divider}`,
+                        bgcolor: "background.paper",
+                      }}
                     >
-                      <Box
+                      <Avatar
+                        variant="rounded"
                         sx={{
-                          display: "flex",
-                          alignItems: "flex-start",
-                          gap: 2,
+                          bgcolor: alpha(theme.palette.primary.main, 0.1),
+                          color: "primary.main",
+                          width: 36,
+                          height: 36,
+                          mb: 1.25,
                         }}
                       >
-                        <Avatar
-                          sx={{
-                            bgcolor: theme.palette.primary.main,
-                            color: "white",
-                            width: 40,
-                            height: 40,
-                          }}
-                        >
-                          {feature.icon}
-                        </Avatar>
-                        <Box>
-                          <Typography
-                            variant="subtitle1"
-                            sx={{ fontWeight: 600, mb: 0.5, color:'text.primary' }}
-                          >
-                            {feature.title}
-                          </Typography>
-                          <Typography variant="body2" sx={{ opacity: 0.8, color:'text.secondary' }}>
-                            {feature.desc}
-                          </Typography>
-                        </Box>
-                      </Box>
-                    </Fade>
+                        {feature.icon}
+                      </Avatar>
+                      <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 0.5 }}>
+                        {feature.title}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {feature.desc}
+                      </Typography>
+                    </Box>
                   ))}
-                </Box>
-
-                {/* Trust Indicators */}
-                <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap" }}>
-                  <Chip label="✓ Bank-Level Security" variant="outlined" />
-                  <Chip label="✓ 24/7 Support" variant="outlined" />
-                  <Chip label="✓ Cloud Backup" variant="outlined" />
                 </Box>
               </Box>
             </Fade>
           )}
 
-          {/* Right Side - Login Form */}
-          <Fade in={isVisible} timeout={1200}>
+          <Fade in={isVisible} timeout={600}>
             <Card
               sx={{
                 maxWidth: 420,
@@ -293,52 +221,35 @@ const Login = () => {
               }}
             >
               <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
-                {/* Mobile Logo */}
                 {isMobile && (
-                  <Box sx={{ textAlign: "center", mb: 4 }}>
+                  <Box sx={{ textAlign: "center", mb: 3 }}>
                     <Avatar
+                      variant="rounded"
                       sx={{
                         bgcolor: "primary.main",
                         mx: "auto",
-                        mb: 2,
-                        width: 64,
-                        height: 64,
+                        mb: 1.5,
+                        width: 52,
+                        height: 52,
                       }}
                     >
-                      <Store fontSize="large" />
+                      <Store />
                     </Avatar>
-                    <Typography
-                      variant="h4"
-                      sx={{ fontWeight: 700, color: "primary.main" }}
-                    >
+                    <Typography variant="h4" fontWeight={800}>
                       POS Master
                     </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      Sign in to your account
-                    </Typography>
                   </Box>
                 )}
 
-                {/* Desktop Header */}
-                {!isMobile && (
-                  <Box sx={{ mb: 4, textAlign: "center" }}>
-                    <Typography
-                      variant="h4"
-                      sx={{
-                        fontWeight: 700,
-                        color: "primary.main",
-                        mb: 1,
-                      }}
-                    >
-                      Welcome Back
-                    </Typography>
-                    <Typography variant="body1" color="text.secondary">
-                      Sign in to access your POS dashboard
-                    </Typography>
-                  </Box>
-                )}
+                <Box sx={{ mb: 3 }}>
+                  <Typography variant="h4" fontWeight={700} sx={{ mb: 0.5 }}>
+                    Sign in
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Access your POS register, inventory, and sales reports
+                  </Typography>
+                </Box>
 
-                {/* Login Form */}
                 <form onSubmit={handleSubmit} noValidate>
                   <TextField
                     label="Email Address"
@@ -354,16 +265,9 @@ const Login = () => {
                     InputProps={{
                       startAdornment: (
                         <InputAdornment position="start">
-                          <Email color="action" />
+                          <Email fontSize="small" color="action" />
                         </InputAdornment>
                       ),
-                    }}
-                    sx={{
-                      "& .MuiOutlinedInput-root": {
-                        "&:hover fieldset": {
-                          borderColor: "primary.main",
-                        },
-                      },
                     }}
                   />
 
@@ -380,14 +284,14 @@ const Login = () => {
                     InputProps={{
                       startAdornment: (
                         <InputAdornment position="start">
-                          <Lock color="action" />
+                          <Lock fontSize="small" color="action" />
                         </InputAdornment>
                       ),
                       endAdornment: (
                         <InputAdornment position="end">
                           <IconButton
                             aria-label="toggle password visibility"
-                            onClick={handleTogglePassword}
+                            onClick={() => setShowPassword(!showPassword)}
                             edge="end"
                             disabled={isLoading}
                           >
@@ -396,13 +300,6 @@ const Login = () => {
                         </InputAdornment>
                       ),
                     }}
-                    sx={{
-                      "& .MuiOutlinedInput-root": {
-                        "&:hover fieldset": {
-                          borderColor: "primary.main",
-                        },
-                      },
-                    }}
                   />
 
                   <Button
@@ -410,52 +307,33 @@ const Login = () => {
                     variant="contained"
                     fullWidth
                     size="large"
-                    disabled={
-                      isLoading || !formData.email || !formData.password
-                    }
-                    sx={{
-                      mt: 3,
-                      mb: 2,
-                      height: 48,
-                      borderRadius: 2,
-                      textTransform: "none",
-                      fontSize: "1rem",
-                      fontWeight: 600,
-                      boxShadow: "0 4px 12px rgba(37, 99, 235, 0.3)",
-                      "&:hover": {
-                        boxShadow: "0 6px 16px rgba(37, 99, 235, 0.4)",
-                      },
-                      "&:disabled": {
-                        opacity: 0.7,
-                      },
-                    }}
+                    disabled={isLoading || !formData.email || !formData.password}
+                    sx={{ mt: 2.5, mb: 1.5, height: 46 }}
                   >
                     {isLoading ? (
-                      <Box
-                        sx={{ display: "flex", alignItems: "center", gap: 1 }}
-                      >
-                        <CircularProgress size={20} color="inherit" />
-                        Signing In...
+                      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                        <CircularProgress size={18} color="inherit" />
+                        Signing in...
                       </Box>
                     ) : (
                       "Sign In to POS"
                     )}
                   </Button>
-                </form>
-                {/* Footer */}
-                <Box sx={{ mt: 4, textAlign: "center" }}>
-                  <Typography variant="body2" color="text.secondary">
-                    © 2025 POS Master. All rights reserved.
+
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ display: "block", textAlign: "center", mt: 1 }}
+                  >
+                    Demo account: admin@posmaster.com / admin123
                   </Typography>
-                </Box>
+                </form>
               </CardContent>
             </Card>
           </Fade>
         </Box>
       </Container>
 
-      {/* Custom Snackbar for Error Messages */}
-      
       <CustomSnackbar
         open={snackbarOpen}
         severity="error"

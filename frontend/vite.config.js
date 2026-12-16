@@ -8,6 +8,7 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
+      disable: true,
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'masked-icon.svg'],
       manifest: {
@@ -114,27 +115,27 @@ export default defineConfig({
         clientsClaim: true
       },
       devOptions: {
-        enabled: true, // Enable PWA in development
+        enabled: false,
         type: 'module'
       }
     })
   ],
   server: {
-    port: 5173,
+    host: '0.0.0.0',
+    port: 3000,
+    allowedHosts: 'all',
     proxy: {
       '/api': {
-        target: 'http://localhost:8000',
+        target: 'http://127.0.0.1:8000',
         changeOrigin: true,
-        secure: false,
       },
       '/media': {
-        target: 'http://localhost:8000',
+        target: 'http://127.0.0.1:8000',
         changeOrigin: true,
-        secure: false,
-      }
-    }
+      },
+    },
   },
-  base: '/static/',
+  base: '/',
   build: {
     outDir: 'dist',
     assetsDir: 'assets',

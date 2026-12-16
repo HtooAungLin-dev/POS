@@ -24,6 +24,7 @@ import {
   Email as EmailIcon,
   Phone as PhoneIcon,
 } from "@mui/icons-material";
+import { formatCurrency, formatNumber } from "../../utils/utilitys";
 
 const CustomerTable = ({ customers, isLoading, onEdit, onDelete }) => {
   const theme = useTheme();
@@ -53,7 +54,7 @@ const CustomerTable = ({ customers, isLoading, onEdit, onDelete }) => {
 
   if (isLoading) {
     return (
-      <Card sx={{ borderRadius: 2, p: 4, textAlign: "center" }}>
+      <Card sx={{ borderRadius: 2.5, p: 4, textAlign: "center" }}>
         <CircularProgress />
         <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
           Loading customers...
@@ -64,7 +65,7 @@ const CustomerTable = ({ customers, isLoading, onEdit, onDelete }) => {
 
   if (!customers || customers.length === 0) {
     return (
-      <Card sx={{ borderRadius: 2, p: 4, textAlign: "center" }}>
+      <Card sx={{ borderRadius: 2.5, p: 4, textAlign: "center" }}>
         <Typography variant="h6" color="text.secondary">
           No customers found
         </Typography>
@@ -76,35 +77,51 @@ const CustomerTable = ({ customers, isLoading, onEdit, onDelete }) => {
   }
 
   return (
-    <Card sx={{ borderRadius: 2 }}>
+    <Card sx={{ borderRadius: 2.5 }}>
       <TableContainer>
         <Table>
           <TableHead>
             <TableRow>
-              <TableCell sx={{ fontWeight: 700, bgcolor: alpha(theme.palette.primary.main, 0.05) }}>Customer</TableCell>
-              {!isMobile && <TableCell sx={{ fontWeight: 700, bgcolor: alpha(theme.palette.primary.main, 0.05) }}>Contact</TableCell>}
-              <TableCell sx={{ fontWeight: 700, bgcolor: alpha(theme.palette.primary.main, 0.05) }}>Type</TableCell>
-              {!isTablet && <TableCell sx={{ fontWeight: 700, bgcolor: alpha(theme.palette.primary.main, 0.05) }}>Location</TableCell>}
-              {!isMobile && <TableCell sx={{ fontWeight: 700, bgcolor: alpha(theme.palette.primary.main, 0.05) }}>Orders</TableCell>}
-              {!isMobile && <TableCell sx={{ fontWeight: 700, bgcolor: alpha(theme.palette.primary.main, 0.05) }}>Total Spent</TableCell>}
-              <TableCell align="center" sx={{ fontWeight: 700, bgcolor: alpha(theme.palette.primary.main, 0.05) }}>Actions</TableCell>
+              <TableCell sx={{ fontWeight: 700 }}>Customer</TableCell>
+              {!isMobile && <TableCell sx={{ fontWeight: 700 }}>Contact</TableCell>}
+              <TableCell sx={{ fontWeight: 700 }}>Type</TableCell>
+              {!isTablet && <TableCell sx={{ fontWeight: 700 }}>Location</TableCell>}
+              {!isMobile && (
+                <TableCell align="right" sx={{ fontWeight: 700 }}>
+                  Orders
+                </TableCell>
+              )}
+              {!isMobile && (
+                <TableCell align="right" sx={{ fontWeight: 700 }}>
+                  Total Spent
+                </TableCell>
+              )}
+              <TableCell align="center" sx={{ fontWeight: 700 }}>
+                Actions
+              </TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
             {customers.map((customer) => (
               <TableRow key={customer.id} hover>
                 <TableCell>
-                  <Box display="flex" alignItems="center" gap={2}>
-                    <Avatar sx={{ bgcolor: "primary.main" }}>
+                  <Box display="flex" alignItems="center" gap={1.5}>
+                    <Avatar
+                      sx={{
+                        bgcolor: alpha(theme.palette.primary.main, 0.12),
+                        color: "primary.main",
+                        fontWeight: 700,
+                      }}
+                    >
                       {getInitials(customer.name)}
                     </Avatar>
                     <Box>
-                      <Typography variant="subtitle2" fontWeight="bold">
+                      <Typography variant="subtitle2" fontWeight={700}>
                         {customer.name}
                       </Typography>
                       {isMobile && (
-                        <Typography variant="body2" color="text.secondary">
-                          {customer.email}
+                        <Typography variant="caption" color="text.secondary">
+                          {customer.phone || customer.email}
                         </Typography>
                       )}
                     </Box>
@@ -113,25 +130,29 @@ const CustomerTable = ({ customers, isLoading, onEdit, onDelete }) => {
                 {!isMobile && (
                   <TableCell>
                     <Box>
-                      <Typography
-                        variant="body2"
-                        display="flex"
-                        alignItems="center"
-                        gap={1}
-                      >
-                        <EmailIcon fontSize="small" />
-                        {customer.email}
-                      </Typography>
-                      <Typography
-                        variant="body2"
-                        display="flex"
-                        alignItems="center"
-                        gap={1}
-                        color="text.secondary"
-                      >
-                        <PhoneIcon fontSize="small" />
-                        {customer.phone}
-                      </Typography>
+                      {customer.email && (
+                        <Typography
+                          variant="body2"
+                          display="flex"
+                          alignItems="center"
+                          gap={0.75}
+                        >
+                          <EmailIcon sx={{ fontSize: 15 }} color="action" />
+                          {customer.email}
+                        </Typography>
+                      )}
+                      {customer.phone && (
+                        <Typography
+                          variant="body2"
+                          display="flex"
+                          alignItems="center"
+                          gap={0.75}
+                          color="text.secondary"
+                        >
+                          <PhoneIcon sx={{ fontSize: 15 }} color="action" />
+                          {customer.phone}
+                        </Typography>
+                      )}
                     </Box>
                   </TableCell>
                 )}
@@ -141,14 +162,13 @@ const CustomerTable = ({ customers, isLoading, onEdit, onDelete }) => {
                     size="small"
                     color={getCustomerTypeColor(customer.customer_type)}
                     variant="outlined"
+                    sx={{ textTransform: "capitalize", fontWeight: 600 }}
                   />
                 </TableCell>
                 {!isTablet && (
                   <TableCell>
-                    <Typography variant="body2">
-                      {customer.address}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2">{customer.address}</Typography>
+                    <Typography variant="caption" color="text.secondary">
                       {[customer.city, customer.state, customer.postal_code]
                         .filter(Boolean)
                         .join(", ")}
@@ -156,32 +176,37 @@ const CustomerTable = ({ customers, isLoading, onEdit, onDelete }) => {
                   </TableCell>
                 )}
                 {!isMobile && (
-                  <TableCell>
-                    <Typography variant="subtitle2" fontWeight="bold">
-                      {customer?.orders_count || 0}
+                  <TableCell align="right">
+                    <Typography
+                      variant="subtitle2"
+                      fontWeight={700}
+                      sx={{ fontVariantNumeric: "tabular-nums" }}
+                    >
+                      {formatNumber(customer?.orders_count || 0)}
                     </Typography>
                   </TableCell>
                 )}
                 {!isMobile && (
-                  <TableCell>
+                  <TableCell align="right">
                     <Typography
                       variant="subtitle2"
-                      fontWeight="bold"
+                      fontWeight={800}
                       color="success.main"
+                      sx={{ fontVariantNumeric: "tabular-nums" }}
                     >
-                      ₹{customer?.total_spent || 0}
+                      {formatCurrency(customer?.total_spent || 0)}
                     </Typography>
                   </TableCell>
                 )}
                 <TableCell align="center">
-                  <Box display="flex" justifyContent="center" gap={1}>
+                  <Box display="flex" justifyContent="center" gap={0.5}>
                     <Tooltip title="Edit">
                       <IconButton
                         size="small"
                         color="primary"
                         onClick={() => onEdit(customer)}
                       >
-                        <EditIcon />
+                        <EditIcon fontSize="small" />
                       </IconButton>
                     </Tooltip>
                     <Tooltip title="Delete">
@@ -190,7 +215,7 @@ const CustomerTable = ({ customers, isLoading, onEdit, onDelete }) => {
                         color="error"
                         onClick={() => onDelete(customer.id)}
                       >
-                        <DeleteIcon />
+                        <DeleteIcon fontSize="small" />
                       </IconButton>
                     </Tooltip>
                   </Box>

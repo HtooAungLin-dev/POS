@@ -424,7 +424,7 @@ if not exist ..\create_users.py (
         echo User = get_user_model^(^)
         echo.
         echo users = [
-        echo     {'username': 'admin', 'email': 'admin@test.com', 'password': 'admin123', 'is_staff': True, 'is_superuser': True},
+        echo     {'username': 'admin', 'email': 'admin@posmaster.com', 'password': 'admin123', 'is_staff': True, 'is_superuser': True, 'role': 'owner'},
         echo     {'username': 'testuser1', 'email': 'user1@test.com', 'password': 'test123', 'is_staff': False, 'is_superuser': False},
         echo     {'username': 'testuser2', 'email': 'user2@test.com', 'password': 'test123', 'is_staff': False, 'is_superuser': False}
         echo ]
