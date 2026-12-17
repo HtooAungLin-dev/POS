@@ -42,7 +42,6 @@ import HeaderCard from "../components/HeaderCard";
 import CustomSnackbar from "../components/CustomSnackbar";
 import BarcodeDisplay from "../components/Barcode/BarcodeDisplay";
 import BarcodeScannerDialog from "../components/Barcode/BarcodeScannerDialog";
-import { generateRandomEan13 } from "../utils/barcode";
 
 const ProductForm = () => {
   const { id } = useParams();
@@ -74,6 +73,8 @@ const ProductForm = () => {
   const [error, setError] = useState(null);
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [generateInternalBarcode, setGenerateInternalBarcode] = useState(false);
+  const [generatedBarcode, setGeneratedBarcode] = useState("");
 
   const handleCategorySuccess = (newCategory) => {
     setFormData((prev) => ({ ...prev, category: newCategory.id }));
@@ -108,11 +109,19 @@ const ProductForm = () => {
     }
   };
 
-  const handleGenerateBarcode = () => {
-    setFormData((prev) => ({
-      ...prev,
-      barcode: generateRandomEan13(),
-    }));
+  const handleGenerateBarcode = async () => {
+    if (!id) {
+      setGenerateInternalBarcode(true);
+      setGeneratedBarcode("Generated securely when this product is saved");
+      return;
+    }
+    try {
+      const response = await products.generateBarcode(id, { pack_quantity: 1 });
+      setGeneratedBarcode(response.data.barcode);
+      await productMutate();
+    } catch (err) {
+      setError(err.response?.data?.barcode || "Unable to generate an internal barcode");
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -139,6 +148,9 @@ const ProductForm = () => {
           formDataToSend.append(key, formData[key] ?? "");
         }
       });
+      if (generateInternalBarcode) {
+        formDataToSend.append("generate_internal_barcode", "true");
+      }
 
       selectedImages.forEach((image) => {
         formDataToSend.append("images", image);
@@ -304,8 +316,8 @@ const ProductForm = () => {
 
                 <Stack spacing={2} sx={{ mt: 1 }}>
                   <TextField
-                    label="Barcode (EAN-13 / Code-128)"
-                    placeholder="Scan, generate, or leave blank to auto-assign"
+                    label="Manufacturer barcode"
+                    placeholder="Scan or enter the code printed on the item"
                     fullWidth
                     value={formData.barcode}
                     onChange={(e) => setFormData({ ...formData, barcode: e.target.value })}
@@ -320,7 +332,7 @@ const ProductForm = () => {
                       onClick={handleGenerateBarcode}
                       sx={{ flex: 1 }}
                     >
-                      Generate EAN-13
+                      Generate Internal Code-128
                     </Button>
                     <Button
                       variant="outlined"
@@ -334,7 +346,7 @@ const ProductForm = () => {
                   </Stack>
 
                   <BarcodeDisplay
-                    value={formData.barcode}
+                    value={generatedBarcode?.startsWith("INT-") ? generatedBarcode : formData.barcode}
                     productName={formData.name}
                     sku={formData.sku}
                     price={sellVal > 0 ? sellVal : null}

@@ -64,6 +64,7 @@ const Layout = () => {
   const {
     data: vendorData,
     error: vendorError,
+    isLoading: vendorLoading,
     mutate: vendorRefresh,
   } = useVendors();
   const {
@@ -84,12 +85,10 @@ const Layout = () => {
 
   useEffect(() => {
     const errors = [];
-    if (vendorError?.response?.data?.error) {
+    if (vendorError?.response?.data?.error && vendorError.response.status !== 404) {
       errors.push(vendorError.response.data.error);
     }
-    if (
-      vendorError?.response?.data?.error === "No vendor associated with this user"
-    ) {
+    if (!vendorLoading && vendorData === null) {
       setVendorDialogOpen(true);
     }
     if (notificationError?.response?.data?.error) {
@@ -97,7 +96,7 @@ const Layout = () => {
     }
 
     setError(errors.length > 0 ? errors.join("\n") : null);
-  }, [vendorError, notificationError]);
+  }, [vendorData, vendorError, vendorLoading, notificationError]);
 
   const navigate = useNavigate();
   const location = useLocation();

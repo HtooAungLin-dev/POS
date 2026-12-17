@@ -122,6 +122,9 @@ const CreateSale = () => {
         notes: saleById.notes || "",
         items: (saleById.items || []).map((item) => ({
           product: item.product,
+          barcode_mapping: item.barcode_mapping || null,
+          stock_unit_factor: item.stock_unit_factor || 1,
+          barcode_value: item.barcode_value || "",
           product_name: item.product_name || "",
           product_sku: item.product_sku || "",
           quantity: item.quantity || 1,
@@ -162,23 +165,28 @@ const CreateSale = () => {
 
   const addProductToCart = (product) => {
     if (!product) return;
-    if ((product.stock_quantity || 0) <= 0) {
+    const resolved = product.resolved_barcode || null;
+    const mapping = resolved;
+    const packQuantity = Math.max(1, Number(mapping?.pack_quantity) || 1);
+    const availablePacks = Math.floor((Number(product.stock_quantity) || 0) / packQuantity);
+    const mappingId = mapping?.id || null;
+    if (availablePacks <= 0) {
       playScanBeep(false);
-      showMessage(`"${product.name}" is out of stock.`, "warning");
+      showMessage(`Not enough stock for this ${packQuantity}-unit pack of "${product.name}".`, "warning");
       return;
     }
 
     setSaleData((prev) => {
       const existingIndex = prev.items.findIndex(
-        (it) => Number(it.product) === Number(product.id)
+        (it) => String(it.product) === String(product.id) && String(it.barcode_mapping || "") === String(mappingId || "")
       );
 
       if (existingIndex >= 0) {
         const currentQty = parseInt(prev.items[existingIndex].quantity, 10) || 1;
-        if (currentQty >= product.stock_quantity) {
+        if (currentQty >= availablePacks) {
           playScanBeep(false);
           showMessage(
-            `Only ${product.stock_quantity} unit(s) of "${product.name}" available.`,
+            `Only ${availablePacks} pack(s) of "${product.name}" available.`,
             "warning"
           );
           return prev;
@@ -199,13 +207,16 @@ const CreateSale = () => {
           ...prev.items,
           {
             product: product.id,
-            product_name: product.name,
+            barcode_mapping: mappingId,
+            stock_unit_factor: packQuantity,
+            barcode_value: mapping?.value || mapping?.printed_value || "",
+            product_name: `${product.name}${packQuantity > 1 ? ` (${packQuantity}-pack)` : ""}`,
             product_sku: product.sku || "",
             quantity: 1,
-            unit_price: String(product.selling_price ?? 0),
+            unit_price: String(mapping?.selling_price ?? product.selling_price ?? 0),
             discount_percent: 0,
             tax_rate: Number(product.tax_rate ?? 5),
-            line_total: Number(product.selling_price ?? 0),
+            line_total: Number(mapping?.selling_price ?? product.selling_price ?? 0),
           },
         ],
       };
@@ -217,14 +228,26 @@ const CreateSale = () => {
     const code = barcodeQuery.trim();
     if (!code) return;
 
-    const localMatch = productList.find(
-      (p) =>
-        String(p.barcode || "").trim() === code ||
-        String(p.sku || "").trim().toLowerCase() === code.toLowerCase()
+    const localMatch = productList.find((p) =>
+      (p.barcode_mappings || []).some(
+        (entry) => entry.is_active && String(entry.printed_value).trim() === code
+      ) || String(p.barcode || "").trim() === code ||
+      String(p.sku || "").trim().toLowerCase() === code.toLowerCase()
     );
 
     if (localMatch) {
-      addProductToCart(localMatch);
+      const matchedMapping = (localMatch.barcode_mappings || []).find(
+        (entry) => entry.is_active && String(entry.printed_value).trim() === code
+      );
+      addProductToCart(matchedMapping ? {
+        ...localMatch,
+        resolved_barcode: {
+          id: matchedMapping.id,
+          value: matchedMapping.printed_value,
+          pack_quantity: matchedMapping.pack_quantity,
+          selling_price: matchedMapping.selling_price ?? localMatch.selling_price,
+        },
+      } : localMatch);
       setBarcodeQuery("");
       return;
     }
@@ -245,9 +268,12 @@ const CreateSale = () => {
 
     if (field === "product") {
       const selectedProduct = productList.find(
-        (p) => Number(p.id) === Number(value)
+        (p) => String(p.id) === String(value)
       );
       if (selectedProduct) {
+        newItems[index].barcode_mapping = null;
+        newItems[index].stock_unit_factor = 1;
+        newItems[index].barcode_value = "";
         newItems[index].product_name = selectedProduct.name;
         newItems[index].product_sku = selectedProduct.sku || "";
         newItems[index].unit_price = String(selectedProduct.selling_price ?? 0);
@@ -378,7 +404,8 @@ const CreateSale = () => {
           const afterDisc = qty * unitPrice * (1 - discPct / 100);
           const lineTotal = Math.round(afterDisc * (1 + taxPct / 100));
           return {
-            product: Number(item.product),
+            product: item.product,
+            barcode_mapping: item.barcode_mapping || null,
             product_name: item.product_name,
             product_sku: item.product_sku,
             quantity: qty,

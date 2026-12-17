@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Category, Product, StockMovement, ProductImage
+from .models import BarcodeMapping, Category, Product, StockMovement, ProductImage
 from django.utils.html import format_html
 
 @admin.register(Category)
@@ -103,6 +103,14 @@ class ProductImageAdmin(admin.ModelAdmin):
         return "No Image"
 
     image_preview.short_description = "Preview"
+
+
+@admin.register(BarcodeMapping)
+class BarcodeMappingAdmin(admin.ModelAdmin):
+    list_display = ("printed_value", "product", "symbology", "source", "role", "pack_quantity", "is_active")
+    list_filter = ("symbology", "source", "role", "is_active")
+    search_fields = ("printed_value", "normalized_value", "product__name", "product__sku")
+    readonly_fields = ("normalized_value", "created_at", "updated_at", "retired_at")
 
 
 @admin.register(StockMovement)

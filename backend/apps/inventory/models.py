@@ -10,15 +10,30 @@ from django.utils.timezone import now
 from django.core.exceptions import ValidationError
 
 def generate_barcode():
-    """
-    Generate a unique 13-digit internal barcode.
-    This is an internal Code 128 identifier, not a certified EAN-13.
-    """
-    while True:
-        barcode = ''.join(str(secrets.randbelow(10)) for _ in range(13))
+    """Return a namespaced Code 128 identifier, never a simulated GTIN."""
+    return f"INT-{secrets.token_hex(8).upper()}"
 
-        if not Product.objects.filter(barcode=barcode).exists():
-            return barcode
+
+def normalize_barcode(value):
+    """Trim scanner whitespace and canonicalize valid GTINs to 14 digits."""
+    code = str(value or "").strip()
+    if not code:
+        raise ValidationError("Barcode cannot be empty.")
+    if code.isdigit() and len(code) in (8, 12, 13, 14) and is_valid_gtin(code):
+        return code.zfill(14)
+    return code
+
+
+def is_valid_gtin(code):
+    if not code.isdigit() or len(code) not in (8, 12, 13, 14):
+        return False
+    digits = [int(digit) for digit in code]
+    check_digit = digits.pop()
+    weighted_sum = sum(
+        digit * (3 if index % 2 == 0 else 1)
+        for index, digit in enumerate(reversed(digits))
+    )
+    return (10 - weighted_sum % 10) % 10 == check_digit
 
 
 class Category(TimestampedModel):
@@ -144,7 +159,8 @@ class Product(TimestampedModel):
             })
 
     def save(self, *args, **kwargs):
-        
+        if not self.barcode:
+            self.barcode = None
         self.full_clean()
         
         if not self.sku:
@@ -158,10 +174,67 @@ class Product(TimestampedModel):
                     self.sku = self.generate_sku()
                     retry_count += 1
                     
-        if not self.barcode:
-            self.barcode = generate_barcode()
-        print(self.is_active)
         super().save(*args, **kwargs)
+
+
+class BarcodeMapping(TimestampedModel):
+    SYMBOLOGY_CHOICES = [
+        ("EAN_8", "EAN-8"),
+        ("UPC_A", "UPC-A"),
+        ("EAN_13", "EAN-13"),
+        ("GTIN_14", "GTIN-14"),
+        ("CODE_128", "Code 128"),
+        ("OTHER", "Other"),
+    ]
+    SOURCE_CHOICES = [("manufacturer", "Manufacturer"), ("internal", "Internal")]
+    ROLE_CHOICES = [("primary", "Primary"), ("secondary", "Secondary"), ("pack", "Pack")]
+
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="barcode_mappings")
+    printed_value = models.CharField(max_length=100)
+    normalized_value = models.CharField(max_length=100, unique=True, editable=False)
+    symbology = models.CharField(max_length=16, choices=SYMBOLOGY_CHOICES, default="CODE_128")
+    source = models.CharField(max_length=16, choices=SOURCE_CHOICES, default="manufacturer")
+    role = models.CharField(max_length=16, choices=ROLE_CHOICES, default="primary")
+    pack_quantity = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])
+    selling_price = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True,
+        validators=[MinValueValidator(0)],
+        help_text="Optional price for this barcode/pack; blank uses the product price.",
+    )
+    retired_at = models.DateTimeField(null=True, blank=True)
+    retired_reason = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ["product__name", "role", "created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["product"], condition=models.Q(is_active=True, role="primary"),
+                name="one_active_primary_barcode_per_product",
+            ),
+        ]
+        indexes = [models.Index(fields=["product", "is_active"])]
+
+    def clean(self):
+        self.printed_value = str(self.printed_value or "").strip()
+        if not self.printed_value:
+            raise ValidationError({"printed_value": "Barcode cannot be empty."})
+        self.normalized_value = normalize_barcode(self.printed_value)
+        if self.symbology in {"EAN_8", "UPC_A", "EAN_13", "GTIN_14"}:
+            expected_length = {"EAN_8": 8, "UPC_A": 12, "EAN_13": 13, "GTIN_14": 14}[self.symbology]
+            if len(self.printed_value) != expected_length or not is_valid_gtin(self.printed_value):
+                raise ValidationError({"printed_value": f"Enter a valid {dict(self.SYMBOLOGY_CHOICES)[self.symbology]} with a correct check digit."})
+        if self.source == "internal" and self.symbology in {"EAN_8", "UPC_A", "EAN_13", "GTIN_14"}:
+            raise ValidationError({"symbology": "Internal barcodes must use a non-GTIN symbology unless an authorized GS1 allocation is used."})
+
+    def save(self, *args, **kwargs):
+        with transaction.atomic():
+            if self.is_active and self.role == "primary":
+                type(self).objects.filter(product=self.product, is_active=True, role="primary").exclude(pk=self.pk).update(role="secondary")
+            self.full_clean()
+            super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.product.sku}: {self.printed_value}"
         
 class ProductImage(TimestampedModel):
     """Stores multiple images per product."""

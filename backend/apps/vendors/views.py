@@ -34,10 +34,9 @@ class VendorViewSet(viewsets.ViewSet):
     def list(self, request):
         """Get vendor details"""
         if not hasattr(request.user, 'vendor') or not request.user.vendor:
-            return Response(
-                {'error': 'No vendor associated with this user'}, 
-                status=status.HTTP_404_NOT_FOUND
-            )
+            # This endpoint is a singleton profile resource, not a collection.
+            # A missing optional profile is normal during first-run setup.
+            return Response(None, status=status.HTTP_200_OK)
         
         serializer = VendorSerializer(request.user.vendor)
         return Response(serializer.data)

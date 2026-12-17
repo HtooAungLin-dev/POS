@@ -67,6 +67,7 @@ import { useProduct, useStockMovements } from "../hooks/useSWR";
 import { products as productsApi } from "../services/api";
 import Pagination from "../components/Pagination";
 import BarcodeDisplay from "../components/Barcode/BarcodeDisplay";
+import BarcodeScannerDialog from "../components/Barcode/BarcodeScannerDialog";
 import CustomSnackbar from "../components/CustomSnackbar";
 import { formatCurrency, formatDate } from "../utils/utilitys";
 
@@ -336,12 +337,76 @@ const ProductDetails = () => {
   const [stockAmount, setStockAmount] = useState("");
   const [stockNotes, setStockNotes] = useState("");
   const [stockReference, setStockReference] = useState("");
+  const [stockBarcode, setStockBarcode] = useState("");
+  const [stockScannerOpen, setStockScannerOpen] = useState(false);
   const [stockSubmitting, setStockSubmitting] = useState(false);
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
+  const [barcodePackQuantity, setBarcodePackQuantity] = useState("1");
+  const [barcodeSellingPrice, setBarcodeSellingPrice] = useState("");
+  const [barcodeToAttach, setBarcodeToAttach] = useState("");
+  const [barcodeBusy, setBarcodeBusy] = useState(false);
 
   const showToast = (message, severity = "success") => {
     setSnackbar({ open: true, message, severity });
+  };
+
+  const generateInternalBarcode = async () => {
+    const packQuantity = Number.parseInt(barcodePackQuantity, 10);
+    if (!Number.isInteger(packQuantity) || packQuantity < 1) {
+      showToast("Pack quantity must be a positive whole number", "warning");
+      return;
+    }
+    setBarcodeBusy(true);
+    try {
+      const response = await productsApi.generateBarcode(id, {
+        pack_quantity: packQuantity,
+        selling_price: barcodeSellingPrice.trim() ? barcodeSellingPrice : null,
+      });
+      await productMutate();
+      showToast(`Internal barcode ready: ${response.data.barcode}`);
+    } catch (err) {
+      showToast(err.response?.data?.barcode || "Could not generate barcode", "error");
+    } finally {
+      setBarcodeBusy(false);
+    }
+  };
+
+  const attachBarcode = async () => {
+    const printedValue = barcodeToAttach.trim();
+    const packQuantity = Number.parseInt(barcodePackQuantity, 10);
+    if (!printedValue || !Number.isInteger(packQuantity) || packQuantity < 1) {
+      showToast("Enter a barcode and a positive whole-number pack quantity", "warning");
+      return;
+    }
+    setBarcodeBusy(true);
+    try {
+      await productsApi.addBarcode(id, {
+        printed_value: printedValue,
+        source: printedValue.startsWith("INT-") ? "internal" : "manufacturer",
+        role: packQuantity > 1 ? "pack" : "secondary",
+        pack_quantity: packQuantity,
+        selling_price: barcodeSellingPrice.trim() ? barcodeSellingPrice : null,
+      });
+      setBarcodeToAttach("");
+      await productMutate();
+      showToast("Barcode added to this product");
+    } catch (err) {
+      const data = err.response?.data;
+      showToast(data?.printed_value?.[0] || data?.detail || "Could not add barcode", "error");
+    } finally {
+      setBarcodeBusy(false);
+    }
+  };
+
+  const retireBarcode = async (mapping) => {
+    try {
+      await productsApi.retireBarcode(id, mapping.id, { reason: "Retired from product barcode settings" });
+      await productMutate();
+      showToast("Barcode retired; historical sales remain unchanged");
+    } catch (err) {
+      showToast(err.response?.data?.detail || "Could not retire barcode", "error");
+    }
   };
 
   const getStockStatus = () => {
@@ -386,24 +451,35 @@ const ProductDetails = () => {
 
     setStockSubmitting(true);
     try {
-      await productsApi.adjustStock(id, {
-        type: stockDialog.type,
-        quantity: qty,
-        notes: stockNotes,
-        reference: stockReference,
-      });
+      const result = stockBarcode.trim()
+        ? await productsApi.scanStock(id, {
+            barcode: stockBarcode.trim(),
+            quantity: qty,
+            movement_type: stockDialog.type === "add" ? "in" : "out",
+            reference: stockReference,
+            notes: stockNotes,
+          })
+        : await productsApi.adjustStock(id, {
+            type: stockDialog.type,
+            quantity: qty,
+            notes: stockNotes,
+            reference: stockReference,
+          });
       await productMutate();
       globalMutate((key) => Array.isArray(key) && key[0] === "stock-movements");
       showToast(
-        `Stock ${stockDialog.type === "add" ? "increased" : "reduced"} by ${qty} units`,
+        stockBarcode.trim()
+          ? `${result.data.product}: ${result.data.stock_units_changed} stock unit(s) ${stockDialog.type === "add" ? "received" : "removed"}`
+          : `Stock ${stockDialog.type === "add" ? "increased" : "reduced"} by ${qty} units`,
         "success"
       );
       setStockDialog({ open: false, type: "add" });
       setStockAmount("");
+      setStockBarcode("");
       setStockNotes("");
       setStockReference("");
     } catch (err) {
-      showToast(err.response?.data?.error || "Failed to adjust stock", "error");
+      showToast(err.response?.data?.error || err.response?.data?.barcode || "Failed to adjust stock", "error");
     } finally {
       setStockSubmitting(false);
     }
@@ -726,47 +802,103 @@ const ProductDetails = () => {
 
         {tabValue === 2 && (
           <Box sx={{ p: 3 }}>
-            <Grid container spacing={3} alignItems="center">
-              <Grid size={{ xs: 12, md: 6 }}>
-                <BarcodeDisplay
-                  value={product.barcode || product.sku}
-                  productName={product.name}
-                  sku={product.sku}
-                  price={product.selling_price}
-                  height={72}
+            <Stack spacing={2}>
+              <Typography variant="h6" fontWeight={700}>Barcode mappings and printable labels</Typography>
+              <Typography variant="body2" color="text.secondary">
+                Manufacturer codes remain unchanged. Internal labels use a namespaced Code 128 value; pack quantity controls stock deduction.
+              </Typography>
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems="center">
+                <TextField
+                  label="Units in this pack"
+                  type="number"
+                  size="small"
+                  value={barcodePackQuantity}
+                  onChange={(event) => setBarcodePackQuantity(event.target.value)}
+                  inputProps={{ min: 1, step: 1 }}
+                  sx={{ width: { xs: "100%", sm: 180 } }}
                 />
-              </Grid>
-              <Grid size={{ xs: 12, md: 6 }}>
-                <Stack spacing={1.5}>
-                  <Typography variant="h6" fontWeight={700}>
-                    Printable Shelf &amp; Item Stickers
+                <TextField
+                  label="Pack selling price (optional)"
+                  type="number"
+                  size="small"
+                  value={barcodeSellingPrice}
+                  onChange={(event) => setBarcodeSellingPrice(event.target.value)}
+                  inputProps={{ min: 0, step: "0.01" }}
+                  sx={{ width: { xs: "100%", sm: 220 } }}
+                />
+                <Button variant="contained" disabled={barcodeBusy} onClick={generateInternalBarcode}>
+                  Generate internal Code 128
+                </Button>
+              </Stack>
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems="center">
+                <TextField
+                  label="Scanned or entered barcode"
+                  size="small"
+                  value={barcodeToAttach}
+                  onChange={(event) => setBarcodeToAttach(event.target.value)}
+                  inputProps={{ className: "font-mono" }}
+                  sx={{ flex: 1, width: { xs: "100%", sm: "auto" } }}
+                />
+                <Button variant="outlined" disabled={barcodeBusy} onClick={attachBarcode}>
+                  Add barcode mapping
+                </Button>
+              </Stack>
+              {(product.barcode_mappings || []).filter((mapping) => mapping.is_active).length ? (
+                <Grid container spacing={2}>
+                  {(product.barcode_mappings || []).filter((mapping) => mapping.is_active).map((mapping) => (
+                    <Grid size={{ xs: 12, md: 6 }} key={mapping.id}>
+                      <Paper variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
+                        <Stack spacing={1.5}>
+                          <BarcodeDisplay
+                            value={mapping.printed_value}
+                            productName={`${product.name}${mapping.pack_quantity > 1 ? ` (${mapping.pack_quantity}-pack)` : ""}`}
+                            sku={product.sku}
+                            price={mapping.selling_price || product.selling_price}
+                            height={64}
+                          />
+                          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                            <Chip label={mapping.role} size="small" color={mapping.role === "primary" ? "primary" : "default"} />
+                            <Chip label={`${mapping.pack_quantity} stock unit(s)`} size="small" variant="outlined" />
+                            <Chip label={`${mapping.source} · ${mapping.symbology}`} size="small" variant="outlined" />
+                          </Stack>
+                          <Button size="small" color="error" onClick={() => retireBarcode(mapping)}>
+                            Retire barcode
+                          </Button>
+                        </Stack>
+                      </Paper>
+                    </Grid>
+                  ))}
+                </Grid>
+              ) : (
+                <Alert severity="info">No active barcode mapping. Add a manufacturer code or generate an internal label.</Alert>
+              )}
+              {(product.barcode_mappings || []).some((mapping) => !mapping.is_active) && (
+                <Stack spacing={1}>
+                  <Typography variant="subtitle2" color="text.secondary">
+                    Retired barcodes — retained for transaction history, not scannable
                   </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Scan this Code-128 / EAN-13 label directly inside the POS Checkout Register or
-                    print a sheet of up to 24 adhesive labels with product SKU and MMK pricing.
-                  </Typography>
-                  <Stack direction="row" spacing={1}>
-                    <Chip
-                      label={`Barcode: ${product.barcode || "None"}`}
-                      variant="outlined"
-                      className="font-mono"
-                    />
-                    <Chip
-                      label={formatCurrency(product.selling_price)}
-                      color="primary"
-                      className="tabular-nums"
-                    />
-                  </Stack>
+                  {(product.barcode_mappings || []).filter((mapping) => !mapping.is_active).map((mapping) => (
+                    <Stack key={mapping.id} direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+                      <Chip label={mapping.printed_value} size="small" variant="outlined" className="font-mono" />
+                      <Typography variant="caption" color="text.secondary">
+                        {mapping.retired_reason || "No reason recorded"}
+                      </Typography>
+                    </Stack>
+                  ))}
                 </Stack>
-              </Grid>
-            </Grid>
+              )}
+            </Stack>
           </Box>
         )}
       </Paper>
 
       <Dialog
         open={stockDialog.open}
-        onClose={() => setStockDialog({ open: false, type: "add" })}
+        onClose={() => {
+          setStockDialog({ open: false, type: "add" });
+          setStockAmount("");
+          setStockBarcode("");
+        }}
         fullWidth
         maxWidth="xs"
       >
@@ -794,6 +926,19 @@ const ProductDetails = () => {
                 ),
               }}
             />
+            <Stack direction="row" spacing={1} alignItems="center">
+              <TextField
+                fullWidth
+                label="Barcode (optional)"
+                placeholder="Scan/enter a manufacturer or internal barcode"
+                value={stockBarcode}
+                onChange={(event) => setStockBarcode(event.target.value)}
+                inputProps={{ className: "font-mono" }}
+              />
+              <Button variant="outlined" onClick={() => setStockScannerOpen(true)}>
+                Scan
+              </Button>
+            </Stack>
             <TextField
               fullWidth
               label="Reference (Optional)"
@@ -815,6 +960,9 @@ const ProductDetails = () => {
             onClick={() => {
               setStockDialog({ open: false, type: "add" });
               setStockAmount("");
+              setStockBarcode("");
+              setStockNotes("");
+              setStockReference("");
             }}
             color="inherit"
           >
@@ -829,6 +977,14 @@ const ProductDetails = () => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <BarcodeScannerDialog
+        open={stockScannerOpen}
+        onClose={() => setStockScannerOpen(false)}
+        mode="raw"
+        title="Scan stock barcode"
+        onScan={(code) => setStockBarcode(code)}
+      />
 
       {isMobile && (
         <Fab

@@ -199,7 +199,8 @@ class Sale(TimestampedModel):
         # Restore stock for all items
         for item in self.items.all():
             product = item.product
-            product.stock_quantity += item.quantity
+            restored_quantity = item.quantity * item.stock_unit_factor
+            product.stock_quantity += restored_quantity
             product.save(update_fields=['stock_quantity', 'updated_at'])
 
             # Create stock movement record
@@ -208,7 +209,7 @@ class Sale(TimestampedModel):
                 StockMovement.objects.create(
                     product=product,
                     movement_type='sale_cancellation',
-                    quantity=item.quantity,
+                    quantity=restored_quantity,
                     reference=f"Cancel-{self.sale_number}",
                     notes=f"Cancelled Sale: {self.sale_number}"
                 )
@@ -288,6 +289,12 @@ class SaleItem(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     sale = models.ForeignKey(Sale, related_name='items', on_delete=models.CASCADE)
     product = models.ForeignKey('inventory.Product', on_delete=models.PROTECT)
+    barcode_mapping = models.ForeignKey(
+        'inventory.BarcodeMapping', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='sale_items',
+    )
+    barcode_value = models.CharField(max_length=100, blank=True)
+    stock_unit_factor = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])
     product_name = models.CharField(max_length=255)
     product_sku = models.CharField(max_length=50, blank=True)
     quantity = models.PositiveIntegerField(validators=[MinValueValidator(1)])
@@ -297,6 +304,9 @@ class SaleItem(models.Model):
     line_total = models.DecimalField(max_digits=12, decimal_places=2, default=0)
 
     def save(self, *args, **kwargs):
+        if self.barcode_mapping_id:
+            self.barcode_value = self.barcode_mapping.printed_value
+            self.stock_unit_factor = self.barcode_mapping.pack_quantity
         # Store product details at time of sale
         if not self.product_name and self.product:
             self.product_name = self.product.name
